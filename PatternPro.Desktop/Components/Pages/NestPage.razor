@@ -8,22 +8,22 @@
 @inject DesktopCanvasHost CanvasHost
 @inject NavigationManager Navigation
 
-<div class="nest-page">
-    <div class="cv-toolbar">
-        <div>
+<div class="nest-page patternpro-dashboard">
+    <header class="nest-header cv-toolbar">
+        <div class="nest-header__main">
             <div class="page-title" style="font-size:1.35rem">Graded Nest</div>
-            <div class="page-sub">All sizes overlaid — XS through XXL on single canvas</div>
+            <div class="page-sub">All sizes overlaid — XS through XXL on one canvas</div>
         </div>
-        <div class="cv-toolbar-actions">
+        <div class="nest-header__actions cv-toolbar-actions">
             <button type="button" class="btn btn-outline btn-sm" @onclick="ToggleAllSizes">Toggle sizes</button>
             <NavLink class="btn btn-gold btn-sm" href="@($"module/export?style={_styleKey}")">↓ Export nest DXF</NavLink>
             <NavLink class="btn btn-outline btn-sm" href="">Dashboard</NavLink>
         </div>
-    </div>
+    </header>
 
     @if (!string.IsNullOrEmpty(_hint))
     {
-        <div class="pcs-success" style="margin-bottom:12px">@_hint</div>
+        <div class="nest-hint pcs-success" role="status">@_hint</div>
     }
 
     <nav class="fit-tabs">
@@ -37,29 +37,40 @@
         }
     </nav>
 
-    <div class="nest-legend">
-        @for (var i = 0; i < _sizes.Count; i++)
-        {
-            var idx = i;
-            var sz = _sizes[idx];
-            <button type="button"
-                    class="@LegendClass(idx)"
-                    @onclick="() => ToggleSize(idx)">
-                <div class="nl-dot" style="@LegendDotStyle(sz)"></div>
-                @sz.Label
-            </button>
-        }
+    <div class="nest-legend-bar">
+        <span class="nest-legend-label">Size overlay</span>
+        <div class="nest-legend" role="toolbar" aria-label="Toggle graded sizes">
+            @for (var i = 0; i < _sizes.Count; i++)
+            {
+                var idx = i;
+                var sz = _sizes[idx];
+                <button type="button"
+                        class="@LegendClass(idx)"
+                        aria-pressed="@_visible[idx]"
+                        title="@(_visible[idx] ? $"Hide {sz.Label}" : $"Show {sz.Label}")"
+                        @onclick="() => ToggleSize(idx)">
+                    <span class="nl-dot @(sz.IsBase ? "nl-dot--base" : null)" style="@LegendDotStyle(sz)"></span>
+                    <span class="nl-label">@sz.Label</span>
+                </button>
+            }
+        </div>
+        <span class="nest-legend-hint">Click to show / hide</span>
     </div>
 
-    <div class="nest-canvas">
+    <div class="nest-canvas nest-canvas-shell">
         <div class="nest-toolbar">
-            <div class="ctb-sep" style="visibility:hidden;width:0"></div>
-            <button type="button" class="ctb-btn" @onclick="ZoomOut">−</button>
-            <span class="ctb-label" style="min-width:38px;text-align:center">@($"{Math.Round(_nestScale * 100)}%")</span>
-            <button type="button" class="ctb-btn" @onclick="ZoomIn">+</button>
+            <span class="nest-toolbar__label">View</span>
+            <div class="nest-zoom-group">
+                <button type="button" class="ctb-btn" title="Zoom out" @onclick="ZoomOut">−</button>
+                <span class="ctb-label nest-zoom-label">@($"{Math.Round(_nestScale * 100)}%")</span>
+                <button type="button" class="ctb-btn" title="Zoom in" @onclick="ZoomIn">+</button>
+            </div>
         </div>
-        <div class="nest-skia-host">
-            <NativeCanvasSlot @ref="_slot" Mode="CanvasSurfaceMode.Nest" CssClass="native-canvas-slot" Style="height:420px;width:100%" />
+        <div class="nest-skia-host nest-canvas-frame">
+            <div class="nest-grid-bg" aria-hidden="true"></div>
+            <NativeCanvasSlot @ref="_slot"
+                              Mode="CanvasSurfaceMode.Nest"
+                              CssClass="native-canvas-slot nest-native-slot" />
         </div>
     </div>
 </div>
@@ -169,8 +180,7 @@
     }
 
     private string LegendClass(int index) =>
-        _visible[index] ? "nl-item nl-btn" : "nl-item nl-btn nl-off";
+        _visible[index] ? "nest-legend__btn nl-item nl-btn" : "nest-legend__btn nl-item nl-btn nl-off";
 
-    private static string LegendDotStyle(NestSizeViewModel sz) =>
-        sz.IsBase ? $"background:{sz.Color};height:5px" : $"background:{sz.Color}";
+    private static string LegendDotStyle(NestSizeViewModel sz) => $"background:{sz.Color}";
 }

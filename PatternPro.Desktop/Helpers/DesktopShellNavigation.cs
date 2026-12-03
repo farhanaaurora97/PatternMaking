@@ -15,6 +15,7 @@ internal static class DesktopShellNavigation
         ("module/block-generator", "Block Generator"),
         ("module/size-chart", "Size Chart"),
         ("module/style-sheet", "Style Sheet"),
+        ("module/samples", "Sample management"),
         ("module/library", "Pattern library"),
         ("admin", "Admin panel"),
         ("account", "My account"),
@@ -69,6 +70,12 @@ internal static class DesktopShellNavigation
         var path = nav.ToBaseRelativePath(nav.Uri).Split('?', '#')[0];
         return path.StartsWith("module/canvas", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("module/nest", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsFlushContentRoute(NavigationManager nav)
+    {
+        var path = nav.ToBaseRelativePath(nav.Uri).Split('?', '#')[0];
+        return path.StartsWith("module/samples", StringComparison.OrdinalIgnoreCase);
     }
 
     public const string NewPatternQueryFlag = "newPattern=1";

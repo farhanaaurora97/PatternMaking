@@ -4,7 +4,7 @@
 param(
     [string]$ServerHost,
     [int]$PostgresPort = 5433,
-    [string]$PostgresPassword = "1234",
+    [string]$PostgresPassword,
     [string]$PostgresDatabase = "patternpro",
     [switch]$SkipFirewall,
     [switch]$SkipLaunchTest
@@ -12,6 +12,21 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$devSettings = Join-Path $repoRoot "Pattern.Web/appsettings.Development.json"
+
+if ([string]::IsNullOrWhiteSpace($PostgresPassword) -and (Test-Path $devSettings)) {
+    $dev = Get-Content $devSettings -Raw | ConvertFrom-Json
+    $conn = [string]$dev.ConnectionStrings.Postgres
+    if ($conn -match 'Password=([^;]+)') { $PostgresPassword = $Matches[1] }
+}
+
+if ([string]::IsNullOrWhiteSpace($PostgresPassword)) {
+    throw "PostgresPassword required. Pass -PostgresPassword or set ConnectionStrings:Postgres in Pattern.Web/appsettings.Development.json"
+}
+
+if ($PostgresPassword -eq "1234") {
+    Write-Warning "PostgresPassword is still the default 1234. Use a strong password before customer delivery."
+}
 
 if (-not $ServerHost) {
     $ServerHost = & (Join-Path $PSScriptRoot "allow-lan-postgres.ps1") -ShowIpOnly

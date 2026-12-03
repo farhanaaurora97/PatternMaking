@@ -14,9 +14,9 @@
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Navigation
 
-<div class="exp-page">
-    <div class="page-hdr">
-        <div>
+<div class="exp-page patternpro-dashboard">
+    <header class="exp-header page-hdr">
+        <div class="exp-header__main">
             <div class="page-title">Export Pattern</div>
             <div class="page-sub">Choose format and destination for your pattern files</div>
             @if (_patternId > 0)
@@ -28,7 +28,7 @@
                 <span class="tag tag-purple" style="margin-top:6px;display:inline-flex">Style template · @_styleLabel</span>
             }
         </div>
-        <div class="tb-actions" style="margin-left:0">
+        <div class="exp-header__actions tb-actions">
             <select class="status-select" @bind="_patternId" @bind:after="LoadData">
                 <option value="0">— Style template —</option>
                 @foreach (var p in _patterns)
@@ -43,7 +43,7 @@
                 }
             </select>
         </div>
-    </div>
+    </header>
 
     @if (!string.IsNullOrEmpty(_message))
     {
@@ -71,9 +71,9 @@
         }
     </div>
 
-    <div class="card" style="margin-bottom:20px">
+    <div class="card exp-qc-card">
         <div class="exp-card-hdr">
-            <span class="pp-section-title" style="margin:0">Production QC — Factory floor</span>
+            <span class="pp-section-title exp-qc-title">Production QC — Factory floor</span>
             <span class="tag @(_patternId <= 0 ? "tag-purple" : _validation?.CanExportToFactory == true ? "tag-green" : "tag-gold")">
                 @(_patternId <= 0 ? "Select a pattern" : _validation?.CanExportToFactory == true ? "Ready for factory" : "Not production certified")
             </span>
@@ -81,90 +81,144 @@
 
         @if (_patternId <= 0)
         {
-            <p class="page-sub" style="margin:10px 0 0">
-                Production QC and the factory ZIP unlock once you pick a <strong>saved pattern</strong> in the dropdown above.
-                Style templates can still use <strong>Draft ZIP</strong> below.
+            <p class="exp-qc-lead page-sub">
+                Production QC and <strong>Factory export</strong> unlock after you pick a <strong>saved pattern</strong> above.
+                Style templates can still download <strong>Draft ZIP</strong> in Summary.
             </p>
         }
         else
         {
             @if (_validation?.CanExportToFactory == true)
             {
-                <p style="margin:10px 0 0;font-size:13px;color:#166534;font-weight:600">
-                    Factory ZIP is ready — scroll down and click <strong>↓ Factory export</strong> to download for the cutting room.
+                <p class="exp-qc-ready-banner" role="status">
+                    All certification steps complete — use <strong>↓ Factory export</strong> in Summary to send files to the cutting room.
                 </p>
             }
-            <p class="page-sub" style="margin:8px 0 14px">Factory CAM export requires QC pass, design approval, and a recorded cutter/plotter test on real equipment.</p>
-
-            <div class="grid-2" style="gap:16px;margin-bottom:14px">
-                <div>
-                    <div class="cp-row">
-                        <span>Design approval</span>
-                        <span class="tag @(_pattern?.ApprovedForCutting == true ? "tag-green" : "tag-purple")">
-                            @(_pattern?.ApprovedForCutting == true ? "Approved" : "Pending")
-                        </span>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(_pattern?.ApprovedBy))
-                    {
-                        <div class="page-sub">By @_pattern.ApprovedBy</div>
-                    }
-                    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-                        <button type="button" class="btn btn-gold btn-sm" @onclick="ApproveForCutting" disabled="@(!_canEdit || _busy || _pattern?.ApprovedForCutting == true)">Approve for cutting</button>
-                        <button type="button" class="btn btn-outline btn-sm" @onclick="RevokeApproval" disabled="@(!_canEdit || _busy || _pattern?.ApprovedForCutting != true)">Revoke</button>
-                    </div>
-                </div>
-                <div>
-                    <div class="cp-row">
-                        <span>Cutter / plotter test</span>
-                        <span class="tag @(_pattern?.CutterTestPassed == true ? "tag-green" : "tag-purple")">
-                            @(_pattern?.CutterTestPassed == true ? "Passed" : "Not recorded")
-                        </span>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(_pattern?.CutterTestedBy))
-                    {
-                        <div class="page-sub">By @_pattern.CutterTestedBy</div>
-                    }
-                    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-                        <button type="button" class="btn btn-gold btn-sm" @onclick="() => RecordCutterTest(true)" disabled="@(!_canEdit || _busy || _pattern?.CutterTestPassed == true)">Record pass</button>
-                        <button type="button" class="btn btn-outline btn-sm" @onclick="() => RecordCutterTest(false)" disabled="@(!_canEdit || _busy)">Record fail</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="cp-row" style="max-width:360px;margin-bottom:12px">
-                <label>Shrinkage %</label>
-                <input type="number" class="status-select" style="width:72px" min="0" max="15" step="0.5" @bind="_shrinkagePct" />
-                <button type="button" class="btn btn-outline btn-sm" @onclick="SaveShrinkage" disabled="@(!_canEdit || _busy)">Save</button>
-            </div>
-
-            <button type="button" class="btn btn-gold" @onclick="CompleteCertification" disabled="@(!_canEdit || _busy)">
-                Prepare &amp; certify for factory
-            </button>
-
-            @if (_validation?.Issues.Count > 0)
+            else
             {
-                <div style="margin-top:14px;color:#b91c1c;font-weight:600;font-size:13px">Blocking issues</div>
-                <ul class="exp-issue-list exp-errors">
-                    @foreach (var i in _validation.Issues)
-                    {
-                        <li>@i.Message @if (!string.IsNullOrWhiteSpace(i.Detail)) { <span>— @i.Detail</span> }</li>
-                    }
-                </ul>
+                <p class="exp-qc-lead page-sub">Work through each step in order. Warnings do not block factory export.</p>
             }
-            @if (_validation?.Warnings.Count > 0)
+
+            <ol class="exp-qc-steps" aria-label="Factory certification steps">
+                <li class="exp-qc-step @QcStepClass(1)">
+                    <div class="exp-qc-step__marker" aria-hidden="true">1</div>
+                    <div class="exp-qc-step__content">
+                        <div class="exp-qc-step__head">
+                            <span class="exp-qc-step__name">Geometry QC</span>
+                            <span class="tag @(GeometryQcPassed ? "tag-green" : GeometryBlockers.Count > 0 ? "tag-gold" : "tag-purple")">
+                                @(GeometryQcPassed ? "Passed" : GeometryBlockers.Count > 0 ? "Needs fix" : "Pending")
+                            </span>
+                        </div>
+                        <p class="exp-qc-step__hint">Validate pieces on Canvas (legs, waistband, seams). Fix blocking items before approval.</p>
+                        @if (GeometryBlockers.Count > 0)
+                        {
+                            <ul class="exp-issue-list exp-errors exp-qc-issues">
+                                @foreach (var i in GeometryBlockers)
+                                {
+                                    <li>@i.Message @if (!string.IsNullOrWhiteSpace(i.Detail)) { <span class="exp-issue-detail">— @i.Detail</span> }</li>
+                                }
+                            </ul>
+                        }
+                        else if (_validation?.Warnings.Count > 0)
+                        {
+                            <ul class="exp-issue-list exp-qc-warnings">
+                                @foreach (var w in _validation.Warnings)
+                                {
+                                    <li>@w.Message</li>
+                                }
+                            </ul>
+                        }
+                        else if (GeometryQcPassed)
+                        {
+                            <p class="exp-qc-step__ok">No blocking geometry issues.</p>
+                        }
+                    </div>
+                </li>
+
+                <li class="exp-qc-step @QcStepClass(2)">
+                    <div class="exp-qc-step__marker" aria-hidden="true">2</div>
+                    <div class="exp-qc-step__content">
+                        <div class="exp-qc-step__head">
+                            <span class="exp-qc-step__name">Design approval</span>
+                            <span class="tag @(_pattern?.ApprovedForCutting == true ? "tag-green" : "tag-purple")">
+                                @(_pattern?.ApprovedForCutting == true ? "Approved" : "Pending")
+                            </span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_pattern?.ApprovedBy))
+                        {
+                            <p class="exp-qc-step__meta">Signed by @_pattern.ApprovedBy</p>
+                        }
+                        <p class="exp-qc-step__hint">Confirms the pattern is cleared for cutting-room release.</p>
+                        <div class="exp-qc-step__actions">
+                            <button type="button" class="btn btn-gold btn-sm" @onclick="ApproveForCutting"
+                                    disabled="@(!_canEdit || _busy || _pattern?.ApprovedForCutting == true || !GeometryQcPassed)">
+                                Approve for cutting
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="RevokeApproval"
+                                    disabled="@(!_canEdit || _busy || _pattern?.ApprovedForCutting != true)">
+                                Revoke
+                            </button>
+                        </div>
+                    </div>
+                </li>
+
+                <li class="exp-qc-step @QcStepClass(3)">
+                    <div class="exp-qc-step__marker" aria-hidden="true">3</div>
+                    <div class="exp-qc-step__content">
+                        <div class="exp-qc-step__head">
+                            <span class="exp-qc-step__name">Cutter / plotter test</span>
+                            <span class="tag @(_pattern?.CutterTestPassed == true ? "tag-green" : "tag-purple")">
+                                @(_pattern?.CutterTestPassed == true ? "Passed" : "Not recorded")
+                            </span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_pattern?.CutterTestedBy))
+                        {
+                            <p class="exp-qc-step__meta">Recorded by @_pattern.CutterTestedBy</p>
+                        }
+                        <p class="exp-qc-step__hint">Trial on real factory equipment — record pass after a clean run.</p>
+                        <div class="exp-qc-step__actions">
+                            <button type="button" class="btn btn-gold btn-sm" @onclick="() => RecordCutterTest(true)"
+                                    disabled="@(!_canEdit || _busy || _pattern?.CutterTestPassed == true)">
+                                Record pass
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="() => RecordCutterTest(false)"
+                                    disabled="@(!_canEdit || _busy)">
+                                Record fail
+                            </button>
+                        </div>
+                    </div>
+                </li>
+
+                <li class="exp-qc-step @QcStepClass(4)">
+                    <div class="exp-qc-step__marker" aria-hidden="true">4</div>
+                    <div class="exp-qc-step__content">
+                        <div class="exp-qc-step__head">
+                            <span class="exp-qc-step__name">Package &amp; manifest</span>
+                            <span class="tag tag-purple">Optional</span>
+                        </div>
+                        <p class="exp-qc-step__hint">Shrinkage is written to the factory manifest. One-click prep applies default seam allowance and approval when QC is clean.</p>
+                        <div class="exp-qc-shrinkage">
+                            <label class="exp-qc-shrinkage__label" for="exp-shrinkage-pct">Shrinkage %</label>
+                            <input id="exp-shrinkage-pct" type="number" class="status-select exp-qc-shrinkage__input" min="0" max="15" step="0.5" @bind="_shrinkagePct" />
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="SaveShrinkage" disabled="@(!_canEdit || _busy)">Save</button>
+                        </div>
+                        <div class="exp-qc-step__actions exp-qc-step__actions--solo">
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="CompleteCertification" disabled="@(!_canEdit || _busy)"
+                                    title="Apply 1 cm seam allowance on cut pieces and approve when geometry QC passes">
+                                Prepare &amp; certify for factory
+                            </button>
+                        </div>
+                    </div>
+                </li>
+            </ol>
+
+            @if (WorkflowReminderIssues.Count > 0 && GeometryQcPassed)
             {
-                <div style="margin-top:10px;font-weight:600;font-size:13px">Warnings</div>
-                <ul class="exp-issue-list">
-                    @foreach (var w in _validation.Warnings)
+                <div class="exp-qc-workflow-hint" role="status">
+                    @foreach (var i in WorkflowReminderIssues)
                     {
-                        <li>@w.Message</li>
+                        <span>@i.Message</span>
                     }
-                </ul>
-            }
-            @if (_validation is not null && _validation.Issues.Count == 0 && _validation.Warnings.Count == 0)
-            {
-                <div style="margin-top:12px;color:var(--ink3);font-size:12.5px">
-                    No geometry QC issues — complete approval and cutter test to enable factory download.
                 </div>
             }
         }
@@ -216,22 +270,35 @@
                     <div class="cp-row"><span>Sizes</span><strong>@string.Join(", ", ParseSizes())</strong></div>
                     <div class="cp-row"><span>Format</span><span class="tag tag-green">@_format</span></div>
                 </div>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:flex-end">
-                    <button type="button" class="btn btn-outline" @onclick="OpenPreview">
-                        Preview
-                    </button>
-                    <button type="button" class="btn btn-outline" @onclick="() => Download(CoreModel.ExportPurpose.CloReview)" disabled="@_downloading">
-                        CLO review ZIP
-                    </button>
-                    <button type="button" class="btn btn-outline" @onclick="() => Download(CoreModel.ExportPurpose.Draft)" disabled="@_downloading">
-                        Draft ZIP
-                    </button>
-                    <AuthorizeView Policy="CanExportFactory">
-                        <button type="button" class="btn btn-gold" @onclick="FactoryExport" disabled="@(_downloading || _patternId <= 0)"
-                                title="@(_validation?.CanExportToFactory == true ? "Production-certified factory export" : "Auto-certifies (QC + approval + cutter test) then exports")">
-                            ↓ Factory export
-                        </button>
-                    </AuthorizeView>
+                <div class="exp-actions" aria-label="Download options">
+                    <div class="exp-actions__primary">
+                        <AuthorizeView Policy="CanExportFactory">
+                            <button type="button" class="btn btn-gold exp-btn-factory" @onclick="FactoryExport" disabled="@(_downloading || _patternId <= 0)"
+                                    title="@(_validation?.CanExportToFactory == true ? "Production-certified factory export" : "Completes QC when possible, then downloads for the cutting room")">
+                                ↓ Factory export
+                            </button>
+                        </AuthorizeView>
+                        @if (_patternId > 0 && _validation?.CanExportToFactory != true)
+                        {
+                            <span class="exp-actions__hint">Finish Production QC steps to unlock factory download.</span>
+                        }
+                        else if (_patternId <= 0)
+                        {
+                            <span class="exp-actions__hint">Select a saved pattern for factory export.</span>
+                        }
+                    </div>
+                    <div class="exp-actions__secondary">
+                        <span class="exp-actions__label">Review &amp; draft</span>
+                        <div class="exp-actions__group">
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="OpenPreview">Preview</button>
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="() => Download(CoreModel.ExportPurpose.CloReview)" disabled="@_downloading">
+                                CLO review ZIP
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="() => Download(CoreModel.ExportPurpose.Draft)" disabled="@_downloading">
+                                Draft ZIP
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
     </div>
@@ -262,6 +329,47 @@
 
     private int SizeCount => ParseSizes().Count;
     private int TotalFiles => _pieceCount * SizeCount;
+
+    private IReadOnlyList<CoreModel.ProductionValidationIssue> GeometryBlockers =>
+        _validation?.Issues
+            .Where(i => i.Code is not "NOT_APPROVED" and not "CUTTER_TEST")
+            .ToList() ?? [];
+
+    private bool GeometryQcPassed => _patternId > 0 && GeometryBlockers.Count == 0;
+
+    private IReadOnlyList<CoreModel.ProductionValidationIssue> WorkflowReminderIssues =>
+        _validation?.Issues
+            .Where(i => i.Code is "NOT_APPROVED" or "CUTTER_TEST")
+            .ToList() ?? [];
+
+    private int ActiveQcStep
+    {
+        get
+        {
+            if (_patternId <= 0) return 0;
+            if (!GeometryQcPassed) return 1;
+            if (_pattern?.ApprovedForCutting != true) return 2;
+            if (_pattern?.CutterTestPassed != true) return 3;
+            return 4;
+        }
+    }
+
+    private string QcStepClass(int step)
+    {
+        if (_validation?.CanExportToFactory == true)
+            return "exp-qc-step--done";
+
+        if (step < ActiveQcStep)
+            return "exp-qc-step--done";
+
+        if (step != ActiveQcStep)
+            return "exp-qc-step--pending";
+
+        if (step == 1 && GeometryBlockers.Count > 0)
+            return "exp-qc-step--active exp-qc-step--block";
+
+        return "exp-qc-step--active";
+    }
 
     private static readonly (string Key, string Label)[] StyleOptions =
     [

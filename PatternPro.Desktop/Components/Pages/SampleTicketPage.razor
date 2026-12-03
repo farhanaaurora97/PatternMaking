@@ -1,0 +1,150 @@
+@page "/module/samples/ticket/{SampleId:int}"
+@layout SampleTicketLayout
+@attribute [Authorize]
+@using Pattern.Core.Model
+@using PatternPro.Core.IServices
+@inject ISampleService SampleService
+@inject IPatternService PatternService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@if (_loading)
+{
+    <p class="sample-ticket-msg">Loading ticket…</p>
+}
+else if (_row is null)
+{
+    <p class="sample-ticket-msg">Sample #@SampleId not found.</p>
+    <button type="button" class="btn btn-outline btn-sm" @onclick="Back">Back to pipeline</button>
+}
+else
+{
+    var pat = _pattern;
+    var barcodeValue = TicketBarcodeValue(SampleId);
+
+    <div class="sample-ticket-sheet" id="sample-ticket-print-root">
+        <div class="sample-ticket-no-print sample-ticket-toolbar" aria-label="Ticket actions">
+            <button type="button" class="btn btn-gold btn-sm" @onclick="PrintNow">Print</button>
+            <button type="button" class="btn btn-outline btn-sm" @onclick="Back">Back</button>
+        </div>
+        <article class="sample-ticket-card">
+            <header class="sample-ticket-card__head">
+                <div class="sample-ticket-card__brand">PatternPro · Sample room</div>
+                <h1 class="sample-ticket-card__code">@(pat?.Code ?? "—")</h1>
+                <div class="sample-ticket-card__name">@(pat?.Name)</div>
+                @if (!string.IsNullOrWhiteSpace(pat?.Revision))
+                {
+                    <div class="sample-ticket-card__rev">Revision @pat.Revision</div>
+                }
+            </header>
+            <dl class="sample-ticket-grid">
+                <div class="sample-ticket-field">
+                    <dt>Type</dt>
+                    <dd>@_row.RequestType</dd>
+                </div>
+                <div class="sample-ticket-field">
+                    <dt>Size</dt>
+                    <dd>@_row.Size</dd>
+                </div>
+                <div class="sample-ticket-field">
+                    <dt>Color</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(_row.Color) ? "—" : _row.Color)</dd>
+                </div>
+                <div class="sample-ticket-field">
+                    <dt>Due</dt>
+                    <dd>@(_row.DueAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</dd>
+                </div>
+                <div class="sample-ticket-field sample-ticket-field--wide">
+                    <dt>Assignee</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(_row.AssignedTo) ? "Unassigned" : _row.AssignedTo)</dd>
+                </div>
+                <div class="sample-ticket-field">
+                    <dt>Status</dt>
+                    <dd>@_row.Status</dd>
+                </div>
+                <div class="sample-ticket-field">
+                    <dt>Sample ID</dt>
+                    <dd>#@_row.Id</dd>
+                </div>
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(_row.FitNotes))
+            {
+                <section class="sample-ticket-notes">
+                    <h2 class="sample-ticket-notes__label">Notes</h2>
+                    <p class="sample-ticket-notes__body">@_row.FitNotes</p>
+                </section>
+            }
+            @if (_row.RemakeAfterFitFail)
+            {
+                <p class="sample-ticket-remake">Fit fail · remake — check notes before sewing.</p>
+            }
+            <footer class="sample-ticket-barcode">
+                <svg @ref="_barcodeSvg" class="sample-ticket-barcode__svg" role="img" aria-label="Barcode @barcodeValue"></svg>
+                <div class="sample-ticket-foot-meta">
+                    <span>Requested @_row.RequestedAt.ToLocalTime().ToString("g") · @_row.RequestedBy</span>
+                    <span>Printed @DateTime.Now.ToString("g")</span>
+                </div>
+            </footer>
+        </article>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int SampleId { get; set; }
+
+    private SampleRequest? _row;
+    private global::Pattern.Core.Model.Pattern? _pattern;
+    private bool _loading = true;
+    private bool _autoPrint;
+    private ElementReference _barcodeSvg;
+    private bool _barcodeRendered;
+
+    protected override void OnParametersSet()
+    {
+        _loading = true;
+        _barcodeRendered = false;
+        _autoPrint = Navigation.Uri.Contains("print=1", StringComparison.OrdinalIgnoreCase);
+
+        _row = SampleService.GetById(SampleId);
+        if (_row is not null)
+            _pattern = PatternService.GetAll().FirstOrDefault(p => p.Id == _row.PatternId);
+        _loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_loading || _row is null || _barcodeRendered)
+            return;
+        try
+        {
+            await JS.InvokeVoidAsync(
+                "patternPro.renderSampleBarcode",
+                _barcodeSvg,
+                TicketBarcodeValue(SampleId));
+            _barcodeRendered = true;
+            if (_autoPrint)
+            {
+                await Task.Delay(120);
+                await JS.InvokeVoidAsync("patternPro.printPage");
+            }
+        }
+        catch
+        {
+            // Print/barcode optional if offline from CDN.
+        }
+    }
+
+    private async Task PrintNow()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("patternPro.printPage");
+        }
+        catch { }
+    }
+
+    private void Back() => Navigation.NavigateTo("module/samples");
+
+    private static string TicketBarcodeValue(int id) => $"PP-S-{id:D6}";
+}

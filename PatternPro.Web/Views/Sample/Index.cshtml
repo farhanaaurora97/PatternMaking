@@ -1,0 +1,326 @@
+@using Pattern.Core.Model
+@using PatternPro.Web.Model
+@model SamplePageViewModel
+@{
+    var filterPid = ViewData["FilterPatternId"] as int?;
+    IEnumerable<string> AllowedStatuses(string current)
+    {
+        var norm = SampleStatus.Normalize(current);
+        yield return norm;
+        foreach (var n in SampleWorkflow.SuggestedNextStatuses(current))
+        {
+            if (n != norm) yield return n;
+        }
+    }
+}
+<div class="patternpro-dashboard patternpro-dashboard--clean sample-mgmt-page sample-mgmt-page--full">
+    <header class="dash-header dash-header--clean">
+        <div class="dash-header__row">
+            <div class="dash-header__main">
+                <div class="dash-eyebrow"><span class="dash-eyebrow__rule"></span> Sampling</div>
+                <h1 class="dash-title" style="margin:0">Sample pipeline</h1>
+                <p class="dash-sub" style="margin:6px 0 0">Internal factory, design review, fit, and production sign-off</p>
+            </div>
+            <div class="dash-header__actions">
+                <form asp-action="SetListWindow" method="post" class="sample-list-window-control" title="How far back to load lists (saved for all users)">
+                    @Html.AntiForgeryToken()
+                    @if (filterPid is int fpid && fpid > 0)
+                    {
+                        <input type="hidden" name="patternId" value="@fpid" />
+                    }
+                    <span class="sample-list-window-control__lbl">Show</span>
+                    <select class="status-select sample-list-window-control__select" name="months" onchange="this.form.submit()">
+                        @{
+                            foreach (var opt in new (int Value, string Label)[] { (3, "Last 3 months"), (6, "Last 6 months"), (12, "Last 12 months"), (24, "Last 24 months"), (0, "All time") })
+                            {
+                                if (Model.ListWindowMonths == opt.Value)
+                                {
+                                    <option value="@opt.Value" selected>@opt.Label</option>
+                                }
+                                else
+                                {
+                                    <option value="@opt.Value">@opt.Label</option>
+                                }
+                            }
+                        }
+                    </select>
+                </form>
+                <a class="btn-dash btn-dash--ghost" asp-controller="StyleSheet" asp-action="Index">Style Sheet</a>
+            </div>
+        </div>
+        <div class="dash-kpi-strip dash-kpi-strip--grid" aria-label="Queue totals">
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@Model.OpenCount</div>
+                <div class="dash-kpi__label">Open</div>
+                <div class="dash-kpi__meta">Active pipeline</div>
+            </div>
+            <div class="dash-kpi__div" aria-hidden="true"></div>
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@Model.FactoryQueueCount</div>
+                <div class="dash-kpi__label">Factory queue</div>
+                <div class="dash-kpi__meta">Make &amp; handoff</div>
+            </div>
+        </div>
+    </header>
+
+    <details class="stat-card sample-mgmt-create" open>
+        <summary class="sample-mgmt-create__sum">
+            <span class="tbl-label">New sample request</span>
+            <span class="sample-mgmt-create__hint">Enters factory queue as Pending</span>
+        </summary>
+        <div class="sample-mgmt-create__body">
+            <div class="sample-create-panel">
+                <form asp-action="Create" method="post" class="sample-create-grid">
+                    @Html.AntiForgeryToken()
+                    <label class="sample-field sample-field--style">
+                        <span class="sample-field__label">Style</span>
+                        <select name="patternId" class="form-input" required>
+                            @foreach (var opt in Model.PatternOptions)
+                            {
+                                <option value="@opt.Id" selected="@(filterPid == opt.Id)">@opt.Code — @opt.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="sample-field">
+                        <span class="sample-field__label">Type</span>
+                        <select name="sampleType" class="form-input">
+                            @foreach (var t in SampleType.All) { <option value="@t">@t</option> }
+                        </select>
+                    </label>
+                    <label class="sample-field sample-field--xs">
+                        <span class="sample-field__label">Size</span>
+                        <select name="size" class="form-input">
+                            @foreach (var sz in StyleOptionCatalog.BuiltInBaseSizes)
+                            {
+                                if (sz == "M")
+                                {
+                                    <option value="@sz" selected>@sz</option>
+                                }
+                                else
+                                {
+                                    <option value="@sz">@sz</option>
+                                }
+                            }
+                        </select>
+                    </label>
+                    <label class="sample-field">
+                        <span class="sample-field__label">Color</span>
+                        <input name="color" class="form-input" placeholder="Optional" />
+                    </label>
+                    <label class="sample-field sample-field--assign">
+                        <span class="sample-field__label">Assigned to</span>
+                        <input name="assignedTo" class="form-input" placeholder="Sewer or team" />
+                    </label>
+                    <label class="sample-field">
+                        <span class="sample-field__label">Due</span>
+                        <input name="dueAt" type="date" class="form-input" />
+                    </label>
+                    <label class="sample-field sample-field--notes">
+                        <span class="sample-field__label">Notes</span>
+                        <input name="requestNotes" class="form-input" />
+                    </label>
+                    <div class="sample-create-actions">
+                        <button type="submit" class="btn btn-gold">Submit request</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </details>
+
+    <div class="stat-card sample-mgmt-queue">
+        <div class="tbl-header tbl-header--clean">
+            <div class="tbl-header__row">
+                <span class="tbl-label">All samples</span>
+                <span class="tbl-range">@Model.Items.Count @(Model.Items.Count == 1 ? "sample" : "samples")</span>
+            </div>
+        </div>
+        <div class="tbl-scroll">
+            <table class="dash-table sample-mgmt-table">
+                <thead>
+                    <tr>
+                        <th>Style</th>
+                        <th>Type</th>
+                        <th>Size</th>
+                        <th>Status</th>
+                        <th>Due</th>
+                        <th>Fit</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Items)
+                    {
+                        <tr>
+                            <td class="td-mono td-bold">
+                                @row.StyleCode
+                                <span class="sample-row-meta">@row.Revision</span>
+                            </td>
+                            <td>@row.SampleType</td>
+                            <td>@row.Size@if (!string.IsNullOrWhiteSpace(row.Color)) { <text> / @row.Color</text> }</td>
+                            <td>
+                                <form asp-action="SetStatus" method="post" style="display:inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@row.Id" />
+                                    <input type="hidden" name="patternId" value="@filterPid" />
+                                    <select name="status" class="form-input sample-status-select" onchange="this.form.submit()">
+                                        @foreach (var st in AllowedStatuses(row.Status))
+                                        {
+                                            <option value="@st" selected="@(row.Status == st)">@st</option>
+                                        }
+                                    </select>
+                                </form>
+                            </td>
+                            <td class="td-mono">@(row.DueAt?.ToString("yyyy-MM-dd") ?? "—")</td>
+                            <td>
+                                @if (row.FitApproved == true) { <span class="badge-done">Pass</span> }
+                                else if (row.FitApproved == false) { <span class="badge-pending">Fail</span> }
+                                else { <span class="text-muted">—</span> }
+                            </td>
+                            <td class="sample-row-actions td-actions">
+                                @if (row.Status == SampleStatus.Pending)
+                                {
+                                    <form asp-action="SetStatus" method="post" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="patternId" value="@filterPid" />
+                                        <input type="hidden" name="status" value="@SampleStatus.InDevelopment" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Start</button>
+                                    </form>
+                                }
+                                @if (row.Status == SampleStatus.InDevelopment)
+                                {
+                                    <form asp-action="SetStatus" method="post" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="patternId" value="@filterPid" />
+                                        <input type="hidden" name="status" value="@SampleStatus.Submitted" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Submit</button>
+                                    </form>
+                                }
+                                @if (row.Status is SampleStatus.Received or SampleStatus.UnderReview)
+                                {
+                                    <form asp-action="RecordFit" method="post" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="patternId" value="@filterPid" />
+                                        <input type="hidden" name="approved" value="true" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Fit +</button>
+                                    </form>
+                                    <form asp-action="RecordFit" method="post" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="patternId" value="@filterPid" />
+                                        <input type="hidden" name="approved" value="false" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Fit −</button>
+                                    </form>
+                                }
+                                @if (row.Status == SampleStatus.FitFailed)
+                                {
+                                    <form asp-action="Remake" method="post" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="patternId" value="@filterPid" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Remake</button>
+                                    </form>
+                                }
+                                @if (row.Status == SampleStatus.FitPassed)
+                                {
+                                    <form asp-action="RecordDecision" method="post" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="patternId" value="@filterPid" />
+                                        <input type="hidden" name="approved" value="true" />
+                                        <button type="submit" class="btn btn-gold btn-sm">Approve</button>
+                                    </form>
+                                }
+                                @if (Model.EditSampleId == row.Id)
+                                {
+                                    <a class="btn btn-outline btn-sm" asp-action="Index" asp-route-patternId="@filterPid">Close</a>
+                                }
+                                else
+                                {
+                                    <a class="btn btn-outline btn-sm" asp-action="Index" asp-route-patternId="@filterPid" asp-route-editId="@row.Id">Edit &amp; files</a>
+                                }
+                            </td>
+                        </tr>
+                        @if (Model.EditSampleId == row.Id)
+                        {
+                            var files = Model.AttachmentsBySampleId.TryGetValue(row.Id, out var list) ? list : [];
+                            <tr class="sample-edit-row">
+                                <td colspan="8">
+                                    @if (Model.CanEditAttachments && SampleWorkflow.IsOpen(row.Status))
+                                    {
+                                        <form asp-action="UpdateDetails" method="post" class="sample-detail-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@row.Id" />
+                                            <input type="hidden" name="patternId" value="@filterPid" />
+                                            <label class="sample-field">
+                                                <span class="sample-field__label">Assign</span>
+                                                <input name="assignedTo" class="form-input form-input--compact" value="@row.AssignedTo" />
+                                            </label>
+                                            <label class="sample-field">
+                                                <span class="sample-field__label">Due</span>
+                                                <input name="dueAt" type="date" class="form-input form-input--compact" value="@(row.DueAt?.ToString("yyyy-MM-dd"))" />
+                                            </label>
+                                            <label class="sample-field sample-field--grow">
+                                                <span class="sample-field__label">Notes</span>
+                                                <input name="notes" class="form-input form-input--compact" value="@row.FitNotes" />
+                                            </label>
+                                            <button type="submit" class="btn btn-gold btn-sm">Save details</button>
+                                        </form>
+                                    }
+                                    <div class="sample-attachments">
+                                        <div class="sample-attachments__head">
+                                            <span class="sample-attachments__title">Photos &amp; files</span>
+                                            @if (Model.CanEditAttachments)
+                                            {
+                                                <form asp-action="UploadAttachment" method="post" enctype="multipart/form-data" class="sample-attach-form">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@row.Id" />
+                                                    <input type="hidden" name="patternId" value="@filterPid" />
+                                                    <input type="file" name="file" class="sample-attach-input" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" required />
+                                                    <button type="submit" class="btn btn-outline btn-sm">Upload</button>
+                                                </form>
+                                            }
+                                        </div>
+                                        <p class="sample-attachments__hint">JPEG, PNG, WebP, GIF, or PDF · max 8 MB</p>
+                                        @if (files.Count == 0)
+                                        {
+                                            <p class="sample-attachments__empty">No files yet.</p>
+                                        }
+                                        else
+                                        {
+                                            <ul class="sample-attachments__list">
+                                                @foreach (var att in files)
+                                                {
+                                                    <li class="sample-attachments__item">
+                                                        <a class="sample-attachments__link" asp-action="DownloadAttachment" asp-route-id="@att.Id" target="_blank" rel="noopener">@att.FileName</a>
+                                                        <span class="sample-attachments__meta">@att.UploadedBy · @att.UploadedAtUtc.ToLocalTime().ToString("g") · @(att.SizeBytes / 1024) KB</span>
+                                                        @if (Model.CanEditAttachments)
+                                                        {
+                                                            <form asp-action="DeleteAttachment" method="post" class="sample-attachments__del-form">
+                                                                @Html.AntiForgeryToken()
+                                                                <input type="hidden" name="attachmentId" value="@att.Id" />
+                                                                <input type="hidden" name="sampleId" value="@row.Id" />
+                                                                <input type="hidden" name="patternId" value="@filterPid" />
+                                                                <button type="submit" class="pp-btn-delete sample-attachments__del">Remove</button>
+                                                            </form>
+                                                        }
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+            @if (Model.Items.Count == 0)
+            {
+                <p class="tip sample-mgmt-empty">No sample requests yet.</p>
+            }
+        </div>
+    </div>
+</div>

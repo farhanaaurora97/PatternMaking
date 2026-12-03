@@ -8,6 +8,9 @@
 @inject DesktopDataRefreshService DataRefresh
 @inject DesktopCanvasHost CanvasHost
 @inject DesktopToastService Toast
+@inject ISampleService SampleService
+@using Pattern.Core.Model
+@using PatternPro.Core.IServices
 
 <div class="sb-brand">
     <div class="sb-logo">
@@ -35,6 +38,21 @@
     <NavLink class="sb-item" ActiveClass="active" href="module/style-sheet">
         <svg viewBox="0 0 15 15" fill="none"><rect x="1" y="2" width="13" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M4 5h7M4 7.5h5M4 10h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
         Style Sheet
+    </NavLink>
+
+    <NavLink class="sb-item" ActiveClass="active" href="module/samples"
+             title="@(_overdueSampleCount > 0 ? $"{_overdueSampleCount} open sample(s) past due date" : null)">
+        <svg viewBox="0 0 15 15" fill="none"><rect x="2" y="3" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5 6h5M5 8.5h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+        Samples@(_openSampleCount > 0 ? $" ({_openSampleCount})" : "")
+        @if (_overdueSampleCount > 0)
+        {
+            <span class="sb-badge sb-badge--overdue" aria-label="@($"{_overdueSampleCount} past due")">@_overdueSampleCount</span>
+        }
+    </NavLink>
+
+    <NavLink class="sb-item sb-item--sub" ActiveClass="active" href="module/samples/approved">
+        <svg viewBox="0 0 15 15" fill="none"><path d="M3 8l3 3 6-6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        Approved samples
     </NavLink>
 
     <NavLink class="sb-item" ActiveClass="active" href="@StyleHref("module/size-chart")">
@@ -122,6 +140,8 @@
     private string _initials = "";
     private string _styleKey = "skinny";
     private int? _patternId;
+    private int _openSampleCount;
+    private int _overdueSampleCount;
 
     protected override async Task OnInitializedAsync()
     {
@@ -137,6 +157,17 @@
     {
         _styleKey = DesktopShellNavigation.StyleFromUri(Navigation);
         _patternId = DesktopShellNavigation.PatternIdFromUri(Navigation);
+        try
+        {
+            _openSampleCount = SampleService.CountOpen();
+            _overdueSampleCount = SampleService.CountOverdueOpen();
+        }
+        catch
+        {
+            _openSampleCount = 0;
+            _overdueSampleCount = 0;
+        }
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private string StyleHref(string path) =>
@@ -159,12 +190,12 @@
         var state = await AuthState.GetAuthenticationStateAsync();
         var user = state.User;
         _isAuthenticated = user.Identity?.IsAuthenticated == true;
-        _isAdmin = user.IsInRole(Pattern.Core.Model.AppRoles.Admin);
+        _isAdmin = user.IsInRole(AppRoles.Admin);
         _displayName = DesktopAuthService.DisplayName(user) ?? "";
         _employeeId = user.FindFirst("EmployeeId")?.Value ?? "";
-        _role = _isAdmin ? "Administrator"
-            : user.IsInRole(Pattern.Core.Model.AppRoles.Designer) ? "Pattern designer"
-            : user.IsInRole(Pattern.Core.Model.AppRoles.Viewer) ? "View only" : "User";
+        _role = _isAdmin
+            ? AppRoles.Label(AppRoles.Admin)
+            : AppRoles.Label(AppRoles.ResolvePrimaryRole(user));
         _initials = Initials(_displayName);
         await InvokeAsync(StateHasChanged);
     }

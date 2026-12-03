@@ -25,25 +25,30 @@
   </div>
 
   <div class="tbl-wrap tbl-wrap--primary">
-    <div class="tbl-header">
-      <span class="tbl-label">All styles</span>
-      <div class="tbl-search">
-        <svg width="12" height="12" viewBox="0 0 13 13" fill="none" aria-hidden="true"><circle cx="5.5" cy="5.5" r="4" stroke="#9ca3af" stroke-width="1.4"/><path d="M9 9l2.5 2.5" stroke="#9ca3af" stroke-width="1.4" stroke-linecap="round"/></svg>
-        <input type="search" id="ss-search" placeholder="Search code, name, season, owner…" autocomplete="off" />
+    <div class="tbl-header tbl-header--ss">
+      <div class="tbl-header__row">
+        <span class="tbl-label">All styles</span>
+        <div class="tbl-search">
+          <svg width="12" height="12" viewBox="0 0 13 13" fill="none" aria-hidden="true"><circle cx="5.5" cy="5.5" r="4" stroke="#9ca3af" stroke-width="1.4"/><path d="M9 9l2.5 2.5" stroke="#9ca3af" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <input type="search" id="ss-search" placeholder="Search code, name, season, owner…" autocomplete="off" />
+        </div>
+        <span class="tbl-count" id="ss-count" data-total="@Model.TotalCount">@Model.TotalCount of @Model.TotalCount</span>
       </div>
-      <span class="tbl-count" id="ss-count" data-total="@Model.TotalCount">@Model.TotalCount of @Model.TotalCount</span>
-      <button type="button" class="status-filter-clear" id="ss-clear-lifecycle" hidden>All lifecycles</button>
-      <div class="cat-tabs ss-lifecycle-tabs" id="ss-lifecycle-tabs">
-        @foreach (var tab in Model.LifecycleTabs)
-        {
-          <button type="button" class="cat-tab @(tab == "All" ? "active" : "") @LifecycleTabClass(tab)" data-lifecycle="@tab">
-            @if (tab != "All")
-            {
-              <span class="cat-tab__dot" aria-hidden="true"></span>
-            }
-            @tab
-          </button>
-        }
+      <div class="tbl-header__filters ss-lifecycle-toolbar">
+        <button type="button" class="status-filter-clear" id="ss-clear-lifecycle" hidden>All lifecycles</button>
+        <span class="tbl-filter-label">Lifecycle</span>
+        <div class="cat-tabs ss-lifecycle-tabs" id="ss-lifecycle-tabs">
+          @foreach (var tab in Model.LifecycleTabs)
+          {
+            <button type="button" class="cat-tab @(tab == "All" ? "active" : "") @LifecycleTabClass(tab)" data-lifecycle="@tab">
+              @if (tab != "All")
+              {
+                <span class="cat-tab__dot" aria-hidden="true"></span>
+              }
+              @tab
+            </button>
+          }
+        </div>
       </div>
     </div>
     <table class="style-sheet-table">

@@ -5,6 +5,7 @@ How PatternPro maps to garment-industry steps and what was built for each.
 | # | Industry need | App module | What you do |
 |---|---------------|------------|-------------|
 | 1 | Style register / PLM | **Style Sheet** + **Dashboard** | Code, season, owner, lifecycle, revision, due date |
+| 1b | Sample rounds | **Samples** | Proto/fit requests per style, status, fit pass/fail |
 | 2 | Size spec (POM) | **Size Chart** | XS–XXL table, tolerance ± cm, measurement method, edit cells |
 | 3 | Block + ease | **Block Generator** | Fit ease rules; **Generate for pattern** drafts pieces to canvas |
 | 4 | Piece breakdown | **Pattern Pieces** | Piece list, auto-draft, piece #, material, on-fold flags |

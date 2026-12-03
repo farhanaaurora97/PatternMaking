@@ -292,14 +292,22 @@
     </div>
     <div class="pcs-cut-scroll">
       <table class="pcs-cut-table">
+        <colgroup>
+          <col class="pcs-cut-col pcs-cut-col-num" />
+          <col class="pcs-cut-col pcs-cut-col-name" />
+          <col class="pcs-cut-col pcs-cut-col-group" />
+          <col class="pcs-cut-col pcs-cut-col-cut" />
+          <col class="pcs-cut-col pcs-cut-col-bar" />
+          <col class="pcs-cut-col pcs-cut-col-action" />
+        </colgroup>
         <thead>
           <tr>
-            <th class="pcs-cut-th-num">#</th>
-            <th class="pcs-cut-th-name">Piece</th>
-            <th class="pcs-cut-th-group">Group</th>
-            <th class="pcs-cut-th-cut">Cut qty</th>
-            <th class="pcs-cut-th-bar">Relative</th>
-            <th class="pcs-cut-th-open"></th>
+            <th class="pcs-cut-th pcs-cut-th-num">#</th>
+            <th class="pcs-cut-th pcs-cut-th-name">Piece</th>
+            <th class="pcs-cut-th pcs-cut-th-group">Group</th>
+            <th class="pcs-cut-th pcs-cut-th-cut">Cut qty</th>
+            <th class="pcs-cut-th pcs-cut-th-bar">Relative</th>
+            <th class="pcs-cut-th pcs-cut-th-action">Canvas</th>
           </tr>
         </thead>
         <tbody>
@@ -308,7 +316,7 @@
           var col = !string.IsNullOrEmpty(piece.Color) ? piece.Color : PieceColor(piece.Name);
           var cutNum = piece.CutInstruction.Replace("cut ", "").Replace("Cut ", "").Trim();
           int cutInt = int.TryParse(cutNum, out var n) ? n : 2;
-          <tr class="pcs-cut-row">
+          <tr>
             <td class="pcs-cut-num-label"><span class="pcs-cut-dot" style="background:@col"></span>#@(piece.Index + 1)</td>
             <td class="pcs-cut-name">@piece.Name</td>
             <td class="pcs-cut-group">@PieceGroup(piece.Name)</td>
@@ -322,7 +330,10 @@
               <a class="pcs-cut-open" asp-controller="Canvas" asp-action="Index"
                  asp-route-patternId="@Model.PatternId"
                  asp-route-piece="@piece.Index" asp-route-style="@Model.StyleKey"
-                 title="Open @piece.Name in canvas">Canvas</a>
+                 title="Open @piece.Name in canvas">
+                <span class="pcs-cut-open__icon" aria-hidden="true">↗</span>
+                <span>Canvas</span>
+              </a>
             </td>
           </tr>
         }

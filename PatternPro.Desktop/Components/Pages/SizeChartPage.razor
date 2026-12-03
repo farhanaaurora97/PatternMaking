@@ -8,49 +8,58 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<div class="gr-page size-chart-page">
-    <header class="dash-header sc-dash-header">
-        <div class="dash-header__main">
-            <div class="dash-eyebrow"><span class="dash-eyebrow__rule"></span> Measurements</div>
-            <h1 class="dash-title" style="margin:0">Size chart</h1>
-            <p class="page-sub" style="margin:6px 0 0">@_snapshot.ScopeLabel · @_chartMode mode · unit cm · <strong>M</strong> base</p>
-        </div>
-        <div class="dash-header__aside">
-            <div class="dash-kpi-strip">
-                <div class="dash-kpi">
-                    <div class="dash-kpi__val">@_columns.Count</div>
-                    <div class="dash-kpi__label">Sizes</div>
-                </div>
-                <div class="dash-kpi__div"></div>
-                <div class="dash-kpi">
-                    <div class="dash-kpi__val">@_rows.Count</div>
-                    <div class="dash-kpi__label">Points</div>
-                </div>
+<div class="patternpro-dashboard size-chart-page patternpro-dashboard--clean">
+    <header class="dash-header dash-header--clean">
+        <div class="dash-header__row">
+            <div class="dash-header__main">
+                <div class="dash-eyebrow"><span class="dash-eyebrow__rule"></span> Measurements</div>
+                <h1 class="dash-title">Size chart</h1>
+                <p class="dash-sub">@_snapshot.ScopeLabel · @ModeLabel mode · unit cm · <strong>@BaseSizeLabel</strong> is the base size for grading</p>
             </div>
             <div class="dash-header__actions">
-                <NavLink class="btn btn-outline btn-sm" href="">Dashboard</NavLink>
-                <button type="button" class="btn btn-outline btn-sm" @onclick="ExportCsv" disabled="@_busy">Export CSV</button>
-                <button type="button" class="btn btn-outline btn-sm" @onclick="OpenAddRowAsync">+ Measurement</button>
-                <button type="button" class="btn btn-gold btn-sm" @onclick="OpenAddColAsync">+ Size</button>
+                <NavLink class="btn-dash btn-dash--ghost" href="/">Dashboard</NavLink>
+                <button type="button" class="btn-dash btn-dash--ghost" @onclick="ExportCsv" disabled="@_busy">Export CSV</button>
+                <button type="button" class="btn-dash btn-dash--ghost" @onclick="OpenAddRowAsync">+ Measurement</button>
+                <button type="button" class="btn-dash btn-dash--primary" @onclick="OpenAddColAsync">+ Size</button>
+            </div>
+        </div>
+        <div class="dash-kpi-strip dash-kpi-strip--grid" aria-label="Chart summary">
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@_columns.Count</div>
+                <div class="dash-kpi__label">Sizes</div>
+                <div class="dash-kpi__meta">Columns</div>
+            </div>
+            <div class="dash-kpi__div" aria-hidden="true"></div>
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@_rows.Count</div>
+                <div class="dash-kpi__label">Points</div>
+                <div class="dash-kpi__meta">POM rows</div>
+            </div>
+            <div class="dash-kpi__div" aria-hidden="true"></div>
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@BaseSizeLabel</div>
+                <div class="dash-kpi__label">Base</div>
+                <div class="dash-kpi__meta">Grade from here</div>
             </div>
         </div>
     </header>
 
-    <div class="sc-scope-bar ss-lifecycle-legend" style="margin-bottom:14px;padding:10px 14px">
-        <div class="ss-lifecycle-legend__row" style="flex-wrap:wrap;gap:10px;align-items:center">
-            <span class="ss-lifecycle-legend__label">Style scope</span>
-            <div class="tbl-search" style="min-width:200px">
-                <input type="search" placeholder="Search code or name…"
+    <div class="sc-scope-bar">
+        <div class="sc-scope-bar__row">
+            <span class="sc-scope-bar__label">Style scope</span>
+            <div class="tbl-search sc-scope-search">
+                <input type="search" placeholder="Search code or name…" aria-label="Search styles"
                        @bind="_scopeSearch" @bind:event="oninput"
                        @onkeydown="OnScopeSearchKeyDown" />
             </div>
-            <select class="status-select" style="min-width:220px" @bind="_selectedPatternId" @bind:after="OnPatternChanged">
+            <select class="sc-scope-select" @bind="_selectedPatternId" @bind:after="OnPatternChanged" aria-label="Style scope">
                 <option value="0">Global (all styles)</option>
                 @foreach (var p in FilteredPatterns)
                 {
                     <option value="@p.Id">@p.Code — @p.Name</option>
                 }
             </select>
+            <span class="sc-scope-bar__value">@_snapshot.ScopeLabel</span>
             @if (!string.IsNullOrWhiteSpace(_scopeSearch))
             {
                 <span class="tbl-count">@FilteredPatterns.Count() of @_patterns.Count</span>
@@ -58,22 +67,26 @@
         </div>
         @if (_selectedPatternId > 0)
         {
-            <div class="ss-lifecycle-legend__row" style="margin-top:10px;flex-wrap:wrap;gap:12px">
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+            <div class="sc-scope-bar__row sc-scope-bar__row--settings">
+                <label class="sc-scope-radio">
                     <input type="radio" name="chartMode" checked="@(_chartMode == CoreModel.MeasurementChartMode.Body)" @onchange="() => SetChartMode(CoreModel.MeasurementChartMode.Body)" />
                     Body (+ ease when generating)
                 </label>
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+                <label class="sc-scope-radio">
                     <input type="radio" name="chartMode" checked="@(_chartMode == CoreModel.MeasurementChartMode.Garment)" @onchange="() => SetChartMode(CoreModel.MeasurementChartMode.Garment)" />
                     Garment (finished POM — no ease)
                 </label>
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-left:8px">
+                <label class="sc-scope-radio sc-scope-radio--check">
                     <input type="checkbox" @bind="_useCustomChart" @bind:after="OnCustomChartChanged" />
                     Custom chart for this style
                 </label>
-                <button type="button" class="btn btn-outline btn-sm" @onclick="CopyGlobalAsync" disabled="@_busy">Copy global → custom</button>
-                <button type="button" class="btn btn-outline btn-sm" @onclick="LoadGarmentTemplateAsync" disabled="@_busy">Load garment template (BO, 36–54)</button>
+                <button type="button" class="btn-dash btn-dash--ghost btn-dash--sm" @onclick="CopyGlobalAsync" disabled="@_busy">Copy global → custom</button>
+                <button type="button" class="btn-dash btn-dash--ghost btn-dash--sm" @onclick="LoadGarmentTemplateAsync" disabled="@_busy">Load garment template (BO, 36–54)</button>
             </div>
+        }
+        else
+        {
+            <span class="sc-scope-bar__hint">Select a style for per-style body / garment charts · or open Chart from Style Sheet</span>
         }
     </div>
 
@@ -89,74 +102,107 @@
     <div class="tbl-wrap tbl-wrap--primary sc-table-wrap">
         <div class="tbl-toolbar">
             <div class="tbl-toolbar__row">
-                <span class="tbl-label">@(_chartMode == CoreModel.MeasurementChartMode.Garment ? "Garment POM" : "Body measurements")</span>
+                <span class="tbl-label">@TableLabel</span>
                 <span class="sc-unit-badge">UNIT · CM</span>
-                <span class="gr-hint sc-table-hint">Click cells to edit · ± tolerance shown</span>
+                <span class="sc-table-hint">Click cells to edit · changes save on blur</span>
             </div>
         </div>
         <div class="sc-table-scroll">
-        <table class="sc-table">
-            <thead>
-                <tr>
-                    <th>Point</th>
-                    <th style="text-align:center">± cm</th>
-                    <th>Method</th>
-                    @for (var i = 0; i < _columns.Count; i++)
-                    {
-                        var col = _columns[i];
-                        var colIdx = i;
-                        var isBase = IsBaseColumn(col, i);
-                        <th class="@(isBase ? "gr-col-base" : "")" style="text-align:center">
-                            <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
-                                <span>@col@(isBase ? " — Base" : "")</span>
-                                @if (!isBase)
-                                {
-                                    <button type="button" class="pp-btn-delete" title="Delete size @col"
-                                            @onclick="() => DeleteColumnAsync(colIdx, col)">×</button>
-                                }
-                            </div>
-                        </th>
-                    }
-                    <th style="width:72px;text-align:center">Row</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var row in _rows)
-                {
+            <table class="sc-table">
+                <thead>
                     <tr>
-                        <td class="td-bold">@row.MeasurementPoint</td>
-                        <td class="td-mono" style="text-align:center">
-                            <input type="number" class="gr-delta-input" style="width:56px" step="0.1" min="0"
-                                   value="@row.ToleranceCm.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                   @onchange="e => OnToleranceChanged(row.MeasurementPoint, e)" />
-                        </td>
-                        <td>
-                            <input type="text" class="gr-delta-input" style="min-width:180px;max-width:280px"
-                                   value="@row.MeasurementMethod"
-                                   @onchange="e => OnMethodChanged(row.MeasurementPoint, e)" />
-                        </td>
-                        @for (var i = 0; i < row.Values.Count; i++)
+                        <th class="sc-col-point">Measurement point</th>
+                        <th class="sc-col-tol">± cm</th>
+                        <th class="sc-col-method">Method</th>
+                        @for (var i = 0; i < _columns.Count; i++)
                         {
-                            var col = i;
-                            var isBase = IsBaseColumn(col < _columns.Count ? _columns[col] : "", col);
-                            <td class="td-mono @(isBase ? "gr-cell-base" : "gr-cell-delta")">
-                                <input type="number"
-                                       class="gr-delta-input"
-                                       step="0.1"
-                                       value="@row.Values[col].ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                       @onchange="e => OnCellChanged(row.MeasurementPoint, col, e)" />
-                            </td>
+                            var col = _columns[i];
+                            var colIdx = i;
+                            var isBase = IsBaseColumn(col);
+                            <th class="sc-col-size @(isBase ? "sc-col-base" : null)">
+                                <div class="sc-col-head">
+                                    <span>@col@if (isBase) { <span class="sc-base-tag">Base</span> }</span>
+                                    @if (!isBase)
+                                    {
+                                        <button type="button" class="sc-del-btn" title="Delete size @col" aria-label="Delete size @col"
+                                                @onclick="() => DeleteColumnAsync(colIdx, col)">×</button>
+                                    }
+                                </div>
+                            </th>
                         }
-                        <td style="text-align:center">
-                            <button type="button" class="pp-btn-delete" title="Delete row"
-                                    @onclick="() => DeleteRowAsync(row.MeasurementPoint)">Delete</button>
-                        </td>
+                        <th class="sc-col-actions">Row</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var row in _rows)
+                    {
+                        <tr>
+                            <td class="td-bold sc-col-point">@row.MeasurementPoint</td>
+                            <td class="sc-col-tol">
+                                <input type="number" class="sc-meta-input" step="0.1" min="0"
+                                       value="@row.ToleranceCm.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                       aria-label="@($"{row.MeasurementPoint} tolerance cm")"
+                                       @onchange="e => OnToleranceChanged(row.MeasurementPoint, e)" />
+                            </td>
+                            <td class="sc-col-method">
+                                <input type="text" class="sc-meta-input" maxlength="128"
+                                       value="@row.MeasurementMethod"
+                                       aria-label="@($"{row.MeasurementPoint} measurement method")"
+                                       @onchange="e => OnMethodChanged(row.MeasurementPoint, e)" />
+                            </td>
+                            @for (var i = 0; i < row.Values.Count; i++)
+                            {
+                                var colIdx = i;
+                                var isBase = i < _columns.Count && IsBaseColumn(_columns[i]);
+                                <td class="td-mono sc-col-size @(isBase ? "sc-cell-base" : null)">
+                                    <input type="number" class="sc-cell-input" step="0.1"
+                                           value="@row.Values[colIdx].ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                           aria-label="@($"{row.MeasurementPoint} {(_columns.Count > colIdx ? _columns[colIdx] : "")} cm")"
+                                           @onchange="e => OnCellChanged(row.MeasurementPoint, colIdx, e)" />
+                                </td>
+                            }
+                            <td class="sc-col-actions">
+                                <button type="button" class="sc-del-btn sc-del-btn--row" title="Delete @row.MeasurementPoint"
+                                        @onclick="() => DeleteRowAsync(row.MeasurementPoint)">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
     </div>
+
+    <details class="dash-analytics">
+        <summary class="dash-analytics__toggle">Measurement guide</summary>
+        <div class="dash-analytics__body sc-guide">
+            <div class="sc-guide__grid">
+                <div class="sc-guide__item">
+                    <strong>Global chart</strong>
+                    <span>Default body measurements shared by all styles unless a custom chart is enabled.</span>
+                </div>
+                <div class="sc-guide__item">
+                    <strong>Per-style chart</strong>
+                    <span>Select a style to set body vs garment mode and optionally maintain a custom size table.</span>
+                </div>
+                <div class="sc-guide__item">
+                    <strong>Body chart</strong>
+                    <span>Customer body measurements. Block Generator adds ease when drafting pieces.</span>
+                </div>
+                <div class="sc-guide__item">
+                    <strong>Garment chart</strong>
+                    <span>Finished POM values — no ease applied when generating blocks.</span>
+                </div>
+                <div class="sc-guide__item">
+                    <strong>± tolerance</strong>
+                    <span>Acceptable variance per point for QC (cm).</span>
+                </div>
+                <div class="sc-guide__item">
+                    <strong>Delete</strong>
+                    <span>Use × on a size column or Delete on a row. Base size cannot be removed.</span>
+                </div>
+            </div>
+        </div>
+    </details>
 </div>
 
 <dialog @ref="_addColDialog" class="pp-create-dialog" @oncancel="CloseAddColAsync">
@@ -212,6 +258,26 @@
     private string _newRowLabel = "";
     private string _copyFromRow = "";
     private string _scopeSearch = "";
+
+    private string BaseSizeLabel
+    {
+        get
+        {
+            if (_selectedPatternId > 0)
+            {
+                var pattern = _patterns.FirstOrDefault(p => p.Id == _selectedPatternId);
+                if (pattern is not null && !string.IsNullOrWhiteSpace(pattern.BaseSize))
+                    return pattern.BaseSize;
+            }
+            return "M";
+        }
+    }
+
+    private string ModeLabel =>
+        CoreModel.MeasurementChartMode.IsGarment(_chartMode) ? "garment" : "body";
+
+    private string TableLabel =>
+        CoreModel.MeasurementChartMode.IsGarment(_chartMode) ? "Garment POM" : "Body measurements";
 
     protected override void OnParametersSet()
     {
@@ -271,16 +337,9 @@
         Values = r.Values.ToList(),
     };
 
-    private bool IsBaseColumn(string col, int index)
-    {
-        if (_selectedPatternId > 0)
-        {
-            var pattern = _patterns.FirstOrDefault(p => p.Id == _selectedPatternId);
-            if (pattern is not null && !string.IsNullOrWhiteSpace(pattern.BaseSize))
-                return col.Equals(pattern.BaseSize, StringComparison.OrdinalIgnoreCase);
-        }
-        return col.Equals("M", StringComparison.OrdinalIgnoreCase) || index == 2;
-    }
+    private bool IsBaseColumn(string col) =>
+        !string.IsNullOrWhiteSpace(col)
+        && col.Equals(BaseSizeLabel, StringComparison.OrdinalIgnoreCase);
 
     private void OnPatternChanged()
     {

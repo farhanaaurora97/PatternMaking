@@ -1242,6 +1242,7 @@
             _selectedIndex = _pieces.Count > 0 ? _pieces.Count - imported.Count : null;
             if (_selectedIndex < 0) _selectedIndex = 0;
             _selectedIndices = _selectedIndex is int si ? new HashSet<int> { si } : [];
+            CanvasHost.ClearHistory();
             _dirty = true;
             _draftMsg = $"Imported {imported.Count} piece(s) from DXF.";
             SyncHost();
@@ -1451,6 +1452,9 @@
 
             _selectedIndex = _pieces.Count > 0 ? 0 : null;
             _selectedIndices = _pieces.Count > 0 ? new HashSet<int> { 0 } : [];
+            CanvasHost.ClearHistory();
+            CanvasHost.CancelDrawSession();
+            CanvasHost.ClearWalkSeam();
             _dirty = true;
             _draftMsg = skippedSizes > 0
                 ? $"Generated {_pieces.Count} pieces for size {canvasSize}. ({skippedSizes} other checked size(s) are for Export only — use Clear if an old multi-size stack is still on the canvas.)"

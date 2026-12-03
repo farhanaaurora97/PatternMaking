@@ -1,0 +1,62 @@
+@page "/module/samples/attachment/{AttachmentId:int}"
+@layout SampleTicketLayout
+@attribute [Authorize]
+@using PatternPro.Core.IServices
+@inject ISampleService SampleService
+@inject NavigationManager Navigation
+
+@if (_loading)
+{
+    <p class="sample-ticket-msg">Loading…</p>
+}
+else if (_dataUrl is null)
+{
+    <p class="sample-ticket-msg">Attachment not found.</p>
+    <button type="button" class="btn btn-outline btn-sm" @onclick="Back">Back</button>
+}
+else if (_isImage)
+{
+    <div class="sample-attach-view">
+        <div class="sample-ticket-no-print sample-ticket-toolbar">
+            <button type="button" class="btn btn-outline btn-sm" @onclick="Back">Back</button>
+            <a class="btn btn-gold btn-sm" href="@_dataUrl" download="@_fileName">Download</a>
+        </div>
+        <img class="sample-attach-view__img" src="@_dataUrl" alt="@_fileName" />
+        <p class="sample-attach-view__name">@_fileName</p>
+    </div>
+}
+else
+{
+    <div class="sample-attach-view">
+        <div class="sample-ticket-toolbar">
+            <button type="button" class="btn btn-outline btn-sm" @onclick="Back">Back</button>
+            <a class="btn btn-gold btn-sm" href="@_dataUrl" download="@_fileName">Download @_fileName</a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int AttachmentId { get; set; }
+
+    private bool _loading = true;
+    private string? _dataUrl;
+    private string _fileName = "";
+    private bool _isImage;
+
+    protected override void OnParametersSet()
+    {
+        _loading = true;
+        _dataUrl = null;
+        var payload = SampleService.ReadAttachment(AttachmentId);
+        if (payload is { } p)
+        {
+            _fileName = p.FileName;
+            _isImage = p.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+            _dataUrl = $"data:{p.ContentType};base64,{Convert.ToBase64String(p.Bytes)}";
+        }
+        _loading = false;
+    }
+
+    private void Back() => Navigation.NavigateTo("module/samples");
+}

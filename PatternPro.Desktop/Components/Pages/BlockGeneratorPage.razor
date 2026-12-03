@@ -1,30 +1,55 @@
 @page "/module/block-generator"
 @attribute [Authorize]
+@using Pattern.Core.Model
 @using Pattern.Web.Model
 @using PatternPro.Desktop.Helpers
+@using PatternPro.Desktop.Services
 @inject IBlockGeneratorService BlockGen
 @inject NavigationManager Navigation
+@inject DesktopToastService Toast
 
-<div class="bg-page">
-    <div class="cv-toolbar">
-        <div>
+<div class="bg-page block-gen-page patternpro-dashboard">
+    <header class="bg-header cv-toolbar">
+        <div class="bg-header__main">
             <div class="page-title" style="font-size:1.35rem">Block Generator</div>
             <div class="page-sub">Ease allowances &amp; drafting formulas — @_styleLabel</div>
         </div>
-        <div class="cv-toolbar-actions">
-            <button type="button" class="btn btn-outline btn-sm" @onclick="ResetEase" disabled="@_busy">↺ Reset to default</button>
-            <button type="button" class="btn btn-gold btn-sm" @onclick="GenerateBlock" disabled="@_busy">⊞ Generate block</button>
+        <div class="bg-header__actions cv-toolbar-actions">
+            <button type="button" class="btn btn-outline btn-sm" @onclick="ResetEase" disabled="@_busy">↺ Reset defaults</button>
+            <button type="button" class="btn btn-gold btn-sm bg-btn-generate" @onclick="GenerateBlock" disabled="@_busy" aria-busy="@_busy">
+                @if (_busy)
+                {
+                    <span class="bg-btn-spinner" aria-hidden="true"></span>
+                    <span>Generating…</span>
+                }
+                else
+                {
+                    <span>⊞ Generate block</span>
+                }
+            </button>
             <NavLink class="btn btn-outline btn-sm" href="">Dashboard</NavLink>
         </div>
-    </div>
+    </header>
 
     @if (!string.IsNullOrEmpty(_message))
     {
-        <div class="alert-error" style="margin-bottom:12px">@_message</div>
+        <div class="alert-error bg-flash" role="alert">@_message</div>
     }
-    @if (!string.IsNullOrEmpty(_success))
+
+    @if (_lastGenerated is not null)
     {
-        <div class="pcs-success" style="margin-bottom:12px">@_success</div>
+        <div class="bg-result" role="status" aria-live="polite">
+            <div class="bg-result__icon" aria-hidden="true">⊞</div>
+            <div class="bg-result__body">
+                <div class="bg-result__title">@_lastGenerated.StyleLabel block generated</div>
+                <p class="bg-result__meta">
+                    <strong>@_lastGenerated.PieceCount</strong> drafting formulas
+                    · <strong>@CustomEaseCount</strong> custom ease value@(CustomEaseCount == 1 ? "" : "s")
+                    · <span class="bg-result__time">@_generatedAt</span>
+                </p>
+            </div>
+            <button type="button" class="bg-result__dismiss" title="Dismiss" @onclick="DismissGenerated" aria-label="Dismiss">×</button>
+        </div>
     }
 
     <nav class="fit-tabs">
@@ -40,23 +65,55 @@
 
     <div class="pp-grid-2">
         <div>
-            <div class="pp-section">
+            <div class="pp-section bg-ease-panel">
                 <div class="pp-section-title pp-section-title--row">
                     <span>Ease allowances</span>
-                    <span class="bg-hint">Edit values in cm</span>
+                    <span class="bg-ease-summary">
+                        @_easeValues.Count measurements
+                        @if (CustomEaseCount > 0)
+                        {
+                            <span class="bg-ease-summary__dot">·</span>
+                            <span class="bg-ease-summary__custom">@CustomEaseCount customized</span>
+                        }
+                    </span>
                 </div>
-                @foreach (var (key, value) in _easeValues)
-                {
-                    var cls = value < 0 ? "ease-neg" : value > 0 ? "ease-pos" : "ease-zero";
-                    <div class="ease-row">
-                        <span class="ease-key">@key</span>
-                        <input type="number"
-                               class="ease-input @cls"
-                               step="0.1"
-                               value="@value.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                               @onchange="e => OnEaseChanged(key, e)" />
-                    </div>
-                }
+                <div class="tbl-wrap bg-ease-wrap">
+                    <table class="bg-ease-table">
+                        <thead>
+                            <tr>
+                                <th class="bg-ease-th-measure">Measurement</th>
+                                <th class="bg-ease-th-default">Default</th>
+                                <th class="bg-ease-th-edit">Your ease (cm)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (key, value) in _easeValues)
+                            {
+                                var cls = value < 0 ? "ease-neg" : value > 0 ? "ease-pos" : "ease-zero";
+                                var isCustom = IsEaseCustom(key, value);
+                                <tr class="@(isCustom ? "bg-ease-row--custom" : null)">
+                                    <td class="bg-ease-measure">
+                                        @key
+                                        @if (isCustom)
+                                        {
+                                            <span class="bg-ease-badge">Custom</span>
+                                        }
+                                    </td>
+                                    <td class="bg-ease-default td-mono">@FormatEase(DefaultEaseFor(key))</td>
+                                    <td class="bg-ease-edit">
+                                        <input type="number"
+                                               class="ease-input bg-ease-input @cls"
+                                               step="0.1"
+                                               aria-label="@($"{key} ease in centimeters")"
+                                               value="@value.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                               @onchange="e => OnEaseChanged(key, e)" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="bg-ease-foot">Negative ease = closer fit · positive = more room. Values feed drafting formulas on the right.</p>
             </div>
 
             <div class="pp-section">
@@ -85,8 +142,12 @@
     private Dictionary<string, decimal> _easeValues = new();
     private List<DraftingFormulaViewModel> _formulas = [];
     private string? _message;
-    private string? _success;
     private bool _busy;
+    private GeneratedBlock? _lastGenerated;
+    private string? _generatedAt;
+
+    private int CustomEaseCount =>
+        _easeValues.Count(kv => IsEaseCustom(kv.Key, kv.Value));
 
     private static readonly (string Key, string Label)[] StyleOptions =
     [
@@ -133,9 +194,17 @@
     private void SelectStyle(string key)
     {
         _styleKey = key;
-        _success = null;
+        _lastGenerated = null;
         LoadVm();
     }
+
+    private void DismissGenerated() => _lastGenerated = null;
+
+    private decimal DefaultEaseFor(string key) =>
+        BlockGen.GetDefinition(_styleKey).DefaultEase.TryGetValue(key, out var v) ? v : 0;
+
+    private bool IsEaseCustom(string key, decimal value) =>
+        DefaultEaseFor(key) != value;
 
     private void OnEaseChanged(string key, ChangeEventArgs e)
     {
@@ -144,6 +213,7 @@
             && !decimal.TryParse(e.Value?.ToString(), out value))
         {
             _message = "Invalid number.";
+            Toast.Show("Invalid ease", "Enter a valid number in cm", DesktopToastType.Warning, "⚠");
             LoadVm();
             return;
         }
@@ -151,19 +221,18 @@
         BlockGen.SetEaseOverride(_styleKey, key, value);
         _easeValues = BlockGen.GetEffectiveEase(_styleKey);
         _message = null;
-        _success = $"{key} ease set to {FormatEase(value)}.";
+        Toast.Show("Ease updated", $"{key} set to {FormatEase(value)}", DesktopToastType.Success, "✏");
     }
 
     private void ResetEase()
     {
         _busy = true;
         _message = null;
-        _success = null;
         try
         {
             BlockGen.ResetEase(_styleKey);
             LoadVm();
-            _success = "Ease values reset to defaults.";
+            Toast.Show("Ease reset", "Values restored to style defaults", DesktopToastType.Info, "↺");
         }
         finally
         {
@@ -175,11 +244,21 @@
     {
         _busy = true;
         _message = null;
-        _success = null;
         try
         {
             var result = BlockGen.GenerateBlock(_styleKey);
-            _success = $"{result.StyleLabel} block created ({result.PieceCount} formulas) with current ease values.";
+            _lastGenerated = result;
+            _generatedAt = DateTime.Now.ToString("HH:mm");
+            Toast.Show(
+                "Block generated",
+                $"{result.StyleLabel} — {result.PieceCount} formulas with current ease",
+                DesktopToastType.Success,
+                "⊞");
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            Toast.Show("Generate failed", ex.Message, DesktopToastType.Error, "⚠");
         }
         finally
         {

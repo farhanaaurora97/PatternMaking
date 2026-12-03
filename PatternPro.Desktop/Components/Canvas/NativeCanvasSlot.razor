@@ -14,22 +14,24 @@
     private DotNetObjectReference<NativeCanvasSlot>? _dotNetRef;
     private bool _observing;
     private bool _disposed;
+    private int _boundsPass;
 
     protected override void OnInitialized() => Host.Activate(Mode);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
-            return;
-
-        if (!_observing)
+        if (firstRender && !_observing)
         {
             _dotNetRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("patternPro.observeElement", _host, _dotNetRef);
             _observing = true;
         }
 
-        await Host.UpdateSlotBoundsAsync(_host, JS);
+        if (_boundsPass < 6)
+        {
+            _boundsPass++;
+            await Host.UpdateSlotBoundsAsync(_host, JS);
+        }
     }
 
     [JSInvokable]

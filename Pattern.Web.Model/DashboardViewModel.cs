@@ -61,6 +61,21 @@ public class DashboardViewModel
     /// <summary>Factory-ready patterns not yet on Bulk lifecycle.</summary>
     public int BulkReadyCount { get; set; }
 
+    /// <summary>Open sample requests (not approved/rejected).</summary>
+    public int OpenSampleCount { get; set; }
+
+    /// <summary>Sample requests in pending / in development / submitted.</summary>
+    public int FactorySampleQueueCount { get; set; }
+
+    /// <summary>Sample requests in review / fit (received through fit fail).</summary>
+    public int ReviewSampleQueueCount { get; set; }
+
+    /// <summary>Open samples past due date.</summary>
+    public int SampleOverdueCount { get; set; }
+
+    /// <summary>Open samples due within the next 3 days (not yet overdue).</summary>
+    public int SampleDueSoonCount { get; set; }
+
     /// <summary>Factory-ready styles that can move to Bulk lifecycle (Style Sheet).</summary>
     public IReadOnlyList<PlmNudgeItem> BulkLifecycleNudges { get; set; } = [];
 

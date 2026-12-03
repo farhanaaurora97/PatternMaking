@@ -80,6 +80,41 @@ window.patternPro = window.patternPro || {
     }
   },
 
+  printPage: function () {
+    window.print();
+  },
+
+  _jsBarcodePromise: null,
+
+  ensureJsBarcode: function () {
+    if (window.JsBarcode) return Promise.resolve();
+    if (this._jsBarcodePromise) return this._jsBarcodePromise;
+    var self = this;
+    self._jsBarcodePromise = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('JsBarcode load failed')); };
+      document.head.appendChild(s);
+    });
+    return this._jsBarcodePromise;
+  },
+
+  renderSampleBarcode: function (element, code) {
+    if (!element || !code) return Promise.resolve();
+    return this.ensureJsBarcode().then(function () {
+      window.JsBarcode(element, code, {
+        format: 'CODE128',
+        width: 2,
+        height: 64,
+        margin: 10,
+        fontSize: 14,
+        displayValue: true
+      });
+    });
+  },
+
   initBlazorErrorUi: function () {
     var el = document.getElementById('blazor-error-ui');
     if (!el) return;

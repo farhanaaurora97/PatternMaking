@@ -1,0 +1,1274 @@
+@page "/module/samples"
+@attribute [Authorize]
+@using Pattern.Core.Model
+@using PatternPro.Desktop.Auth
+@using PatternPro.Desktop.Helpers
+@using PatternPro.Desktop.Services
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Security.Claims
+@inject ISampleService SampleService
+@inject IPatternService PatternService
+@inject DesktopAuthService Auth
+@inject NavigationManager Navigation
+@inject DesktopToastService Toast
+@implements IDisposable
+
+<div class="patternpro-dashboard patternpro-dashboard--clean sample-mgmt-page sample-mgmt-page--full">
+    <header class="dash-header dash-header--clean">
+        <div class="dash-header__row">
+            <div class="dash-header__main">
+                <div class="dash-eyebrow"><span class="dash-eyebrow__rule"></span> Sampling</div>
+                <h1 class="dash-title" style="margin:0">Sample pipeline</h1>
+                <p class="dash-sub" style="margin:6px 0 0">
+                    Internal sample room, design review, fit, and production sign-off
+                </p>
+            </div>
+            <div class="dash-header__actions">
+                <label class="sample-list-window-control" title="How far back to load lists and counts (saved for all users)">
+                    <span class="sample-list-window-control__lbl">Show</span>
+                    <select class="status-select sample-list-window-control__select" value="@_listWindowMonths" @onchange="OnListWindowChanged" disabled="@_busy">
+                        <option value="3">Last 3 months</option>
+                        <option value="6">Last 6 months</option>
+                        <option value="12">Last 12 months</option>
+                        <option value="24">Last 24 months</option>
+                        <option value="0">All time</option>
+                    </select>
+                </label>
+                <details class="sample-mgmt-guide">
+                    <summary class="btn-dash btn-dash--ghost">Pipeline guide</summary>
+                    <div class="sample-mgmt-guide__body">
+                        <p class="sample-mgmt-guide__line"><strong>Factory</strong> Pending → In development → Submitted</p>
+                        <p class="sample-mgmt-guide__line"><strong>Review</strong> Received → In review → Fit → Approve or reject</p>
+                        <div class="sample-mgmt-guide__chips">
+                            @foreach (var st in SampleWorkflow.LinearPipeline)
+                            {
+                                <span class="tag--sm" style="background:var(--pp-bg);border:1px solid var(--pp-border2);padding:2px 8px;border-radius:999px">@st</span>
+                            }
+                        </div>
+                    </div>
+                </details>
+                <NavLink class="btn-dash btn-dash--ghost" href="module/samples/approved">Approved registry</NavLink>
+                <NavLink class="btn-dash btn-dash--ghost" href="module/style-sheet">Style Sheet</NavLink>
+            </div>
+        </div>
+        <div class="dash-kpi-strip dash-kpi-strip--grid" aria-label="Queue totals">
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@OpenCount</div>
+                <div class="dash-kpi__label">Open</div>
+                <div class="dash-kpi__meta">Active pipeline</div>
+            </div>
+            <div class="dash-kpi__div" aria-hidden="true"></div>
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@FactoryQueueCount</div>
+                <div class="dash-kpi__label">Factory queue</div>
+                <div class="dash-kpi__meta">Make &amp; handoff</div>
+            </div>
+            <div class="dash-kpi__div" aria-hidden="true"></div>
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@BuyerQueueCount</div>
+                <div class="dash-kpi__label">Review queue</div>
+                <div class="dash-kpi__meta">Fit &amp; sign-off</div>
+            </div>
+            @if (OverdueCount > 0)
+            {
+                <div class="dash-kpi__div" aria-hidden="true"></div>
+                <div class="dash-kpi stat-card dash-kpi--warn">
+                    <div class="dash-kpi__val">@OverdueCount</div>
+                    <div class="dash-kpi__label">Overdue</div>
+                    <div class="dash-kpi__meta">Past due date</div>
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (DueAlertTotal > 0)
+    {
+        <div class="plm-alerts plm-alerts--row plm-alerts--compact sample-due-alerts" role="alert" aria-live="polite">
+            <button type="button"
+                    class="plm-alert plm-alert--clickable sample-due-alert-btn @(_dateAlertFilter == DateAlertFilterMode.All ? "plm-alert--active" : "")"
+                    title="Show all past-due and due-soon samples" @onclick='() => SetDateAlertFilter(DateAlertFilterMode.All)'>
+                <strong>@DueAlertTotal</strong>
+                <span class="sample-due-alert-btn__text">All</span>
+            </button>
+            @if (OverdueCount > 0)
+            {
+                <button type="button"
+                        class="plm-alert plm-alert--overdue plm-alert--clickable sample-due-alert-btn @(_dateAlertFilter == DateAlertFilterMode.Overdue ? "plm-alert--active" : "")"
+                        title="Show only past due" @onclick='() => SetDateAlertFilter(DateAlertFilterMode.Overdue)'>
+                    <strong>@OverdueCount</strong>
+                    <span class="sample-due-alert-btn__text">Past due</span>
+                </button>
+            }
+            @if (DueSoonCount > 0)
+            {
+                <button type="button"
+                        class="plm-alert plm-alert--due plm-alert--clickable sample-due-alert-btn @(_dateAlertFilter == DateAlertFilterMode.DueSoon ? "plm-alert--active" : "")"
+                        title="Show due within 3 days" @onclick='() => SetDateAlertFilter(DateAlertFilterMode.DueSoon)'>
+                    <strong>@DueSoonCount</strong>
+                    <span class="sample-due-alert-btn__text">Due within 3 days</span>
+                </button>
+            }
+        </div>
+    }
+
+    @if (_scopePatternId is int scopePid && scopePid > 0 && _patternMap.TryGetValue(scopePid, out var scopePat))
+    {
+        <div class="plm-alerts plm-alerts--compact" role="status">
+            <div class="plm-alert">
+                <strong>@scopePat.Code</strong>
+                <span>Showing samples for this style only</span>
+            </div>
+            <NavLink class="plm-alert plm-alert--link" href="module/samples">Show all styles</NavLink>
+            <NavLink class="plm-alert plm-alert--clear" href="@($"module/style-sheet?patternId={scopePid}")">Open style sheet</NavLink>
+        </div>
+    }
+
+    @if (_canCreate)
+    {
+        <details class="stat-card sample-mgmt-create" open>
+            <summary class="sample-mgmt-create__sum">
+                <span class="tbl-label">New sample request</span>
+                <span class="sample-mgmt-create__hint">Style, size, due date — enters factory queue as Pending</span>
+            </summary>
+            <div class="sample-mgmt-create__body">
+            <div class="sample-create-panel">
+                <div class="sample-create-grid sample-create-grid--mgmt">
+                    <label class="sample-field sample-field--style">
+                        <span class="sample-field__label">Style</span>
+                        <select class="form-input form-input--compact" @bind="_newPatternId" @bind:after="OnNewPatternChanged">
+                            @foreach (var p in _patterns.OrderBy(x => x.Code))
+                            {
+                                <option value="@p.Id">@p.Code — @p.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="sample-field sample-field--type">
+                        <span class="sample-field__label" title="@_newTypeHint">Type</span>
+                        <select class="form-input form-input--compact" title="@_newTypeHint" @bind="_newType" @bind:after="OnNewTypeChanged">
+                            @foreach (var t in SampleType.All)
+                            {
+                                <option value="@t">@t</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="sample-field sample-field--size">
+                        <span class="sample-field__label">Size</span>
+                        <select class="form-input form-input--compact" @bind="_newSize" title="Defaults from style base size when you change style">
+                            @foreach (var sz in StyleOptionCatalog.BuiltInBaseSizes)
+                            {
+                                <option value="@sz">@sz</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="sample-field sample-field--color">
+                        <span class="sample-field__label">Color</span>
+                        <input class="form-input form-input--compact" placeholder="Optional" @bind="_newColor" autocomplete="off" />
+                    </label>
+                    <label class="sample-field sample-field--assign">
+                        <span class="sample-field__label">Assigned to</span>
+                        <input class="form-input form-input--compact" placeholder="Sewer or team" @bind="_newAssignedTo" autocomplete="off" />
+                    </label>
+                    <label class="sample-field sample-field--due">
+                        <span class="sample-field__label">Due date</span>
+                        <input class="form-input form-input--compact" type="date" @bind="_newDue" />
+                    </label>
+                    <label class="sample-field sample-field--notes">
+                        <span class="sample-field__label">Notes</span>
+                        <input class="form-input form-input--compact" placeholder="Optional" @bind="_newNotes" />
+                    </label>
+                    <div class="sample-create-actions">
+                        <button type="button" class="btn btn-gold btn-sm" disabled="@_busy" @onclick="CreateRequest">+ Request sample</button>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </details>
+    }
+
+    <div class="stat-card sample-mgmt-queue">
+        <div class="tbl-header tbl-header--clean">
+            <div class="tbl-header__row">
+                <span class="tbl-label">@QueueTabs.First(t => t.Key == _queueFilter).Label</span>
+                <span class="tbl-range">@FilteredRows.Count @(FilteredRows.Count == 1 ? "sample" : "samples")</span>
+            </div>
+            <div class="tbl-header__filters cat-tabs--scroll">
+                @foreach (var tab in QueueTabs)
+                {
+                    <button type="button" class="cat-tab @(_queueFilter == tab.Key ? "active" : null)"
+                            @onclick="() => SelectQueue(tab.Key)">@tab.Label</button>
+                }
+                <label class="tbl-search">
+                    <input type="search" placeholder="Search style, assignee, notes…"
+                           @bind="_search" @bind:event="oninput" aria-label="Search samples" />
+                </label>
+                <select class="status-select" @bind="_typeFilter" aria-label="Type">
+                    <option value="">All types</option>
+                    @foreach (var t in SampleType.All) { <option value="@t">@t</option> }
+                </select>
+                @if (IsDoneQueue)
+                {
+                    <span class="sample-filter-label">@(_queueFilter == QueueRejected ? "Rejected" : "Approved")</span>
+                    @foreach (var tab in _periodTabs)
+                    {
+                        <button type="button" class="cat-tab @(_donePeriodFilter == tab.Key ? "active" : null)"
+                                @onclick="() => _donePeriodFilter = tab.Key">@tab.Label</button>
+                    }
+                    <select class="status-select" @bind="_styleFilter" aria-label="Style">
+                        <option value="0">All styles</option>
+                        @foreach (var p in _patterns.OrderBy(x => x.Code))
+                        {
+                            <option value="@p.Id">@p.Code — @p.Name</option>
+                        }
+                    </select>
+                }
+                <select class="status-select" @bind="_sort" aria-label="Sort">
+                    @if (IsDoneQueue)
+                    {
+                        <option value="decided-desc">Sort: decision (newest)</option>
+                        <option value="newest">Sort: requested</option>
+                        <option value="style">Sort: style</option>
+                    }
+                    else
+                    {
+                        <option value="due">Sort: due</option>
+                        <option value="newest">Sort: newest</option>
+                        <option value="style">Sort: style</option>
+                    }
+                </select>
+                @if (!IsDoneQueue)
+                {
+                    <label class="sample-mgmt-flag">
+                        <input type="checkbox" @bind="_unassignedOnly" /> Unassigned
+                    </label>
+                }
+            </div>
+        </div>
+        <div class="tbl-scroll">
+            <table class="dash-table sample-mgmt-table">
+            <thead>
+                <tr>
+                    <th>Style</th>
+                    <th>Type</th>
+                    <th>Size</th>
+                    <th>Pipeline</th>
+                    <th>Status</th>
+                    <th>Due</th>
+                    <th>Requested</th>
+                    <th>Factory</th>
+                    <th>Fit</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in FilteredRows)
+                {
+                    var pat = _patternMap.GetValueOrDefault(row.PatternId);
+                    var overdue = SampleWorkflow.IsOverdue(row);
+                    var dueSoon = SampleWorkflow.IsDueSoon(row);
+                    var stage = SampleWorkflow.StageIndex(row.Status);
+                    var remakeFromFit = SampleWorkflow.ShowsRemakeFromFitFail(row);
+                    <tr class="@RowClass(overdue, dueSoon, remakeFromFit)">
+                        <td class="td-mono td-bold">
+                            @(pat?.Code ?? "—")
+                            <span class="sample-row-meta">@(pat?.Revision) · @(pat?.LifecycleStatus)</span>
+                            @if (pat is not null)
+                            {
+                                <NavLink class="sample-row-link" href="@($"module/canvas?patternId={pat.Id}")">Canvas</NavLink>
+                            }
+                        </td>
+                        <td>@row.RequestType</td>
+                        <td>@row.Size@(!string.IsNullOrWhiteSpace(row.Color) ? $" / {row.Color}" : "")</td>
+                        <td class="sample-pipeline-cell">
+                            <div class="sample-pipeline-track" title="@row.Status">
+                                @for (var i = 0; i < SampleWorkflow.LinearPipeline.Length; i++)
+                                {
+                                    var step = SampleWorkflow.LinearPipeline[i];
+                                    var active = stage >= 0 && i <= stage && row.Status != SampleStatus.FitFailed;
+                                    var failed = row.Status == SampleStatus.FitFailed && i == 5;
+                                    <span class="sample-pipeline-step @(active ? "sample-pipeline-step--done" : null) @(failed ? "sample-pipeline-step--fail" : null)"
+                                          title="@step"></span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            @if (_canEditStatus)
+                            {
+                                <div class="sample-status-stack">
+                                    <select class="form-input sample-status-select"
+                                            value="@row.Status"
+                                            @onchange="e => SetStatus(row.Id, e.Value?.ToString())">
+                                        @foreach (var st in AllowedStatuses(row.Status))
+                                        {
+                                            <option value="@st">@st</option>
+                                        }
+                                    </select>
+                                    @if (remakeFromFit)
+                                    {
+                                        <span class="sample-remake-badge" title="Returned after fit fail">Fit fail · remake</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="sample-status-stack">
+                                    <span class="sample-status-badge @StatusBadgeClass(row.Status)">@row.Status</span>
+                                    @if (remakeFromFit)
+                                    {
+                                        <span class="sample-remake-badge" title="This sample returned to the factory after fit failed">Fit fail · remake</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td class="td-mono sample-due-cell">
+                            @if (row.DueAt is null)
+                            {
+                                <span>—</span>
+                            }
+                            else
+                            {
+                                <span class="@(overdue ? "sample-due--late" : dueSoon ? "sample-due--soon" : null)">@row.DueAt.Value.ToLocalTime().ToString("yyyy-MM-dd")</span>
+                                @if (overdue)
+                                {
+                                    <span class="sample-due-badge sample-due-badge--late">Late</span>
+                                }
+                                else if (dueSoon)
+                                {
+                                    <span class="sample-due-badge sample-due-badge--soon">Due soon</span>
+                                }
+                            }
+                        </td>
+                        <td class="sample-row-meta">@row.RequestedAt.ToLocalTime().ToString("d") · @row.RequestedBy</td>
+                        <td class="sample-assign-cell">
+                            <div class="sample-assign-stack">
+                                @if (_canEditDetails && SampleWorkflow.IsOpen(row.Status))
+                                {
+                                    <button type="button" class="sample-assign-chip @(string.IsNullOrWhiteSpace(row.AssignedTo) ? "sample-assign-chip--empty" : "")"
+                                            title="Assignment, due date, notes"
+                                            @onclick="() => OpenAssign(row.Id)">
+                                        @(string.IsNullOrWhiteSpace(row.AssignedTo) ? "Unassigned" : row.AssignedTo)
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="sample-assign-chip sample-assign-chip--readonly">
+                                        @(string.IsNullOrWhiteSpace(row.AssignedTo) ? "—" : row.AssignedTo)
+                                    </span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(row.FitNotes) && _expandedId != row.Id)
+                                {
+                                    <button type="button" class="sample-note-line" title="@row.FitNotes" @onclick="() => OpenAssign(row.Id)">
+                                        @NotePreview(row.FitNotes)
+                                    </button>
+                                }
+                            </div>
+                        </td>
+                        <td class="sample-fit-cell">
+                            @if (row.FitApproved == true) { <span class="badge-done badge-done--sm">Pass</span> }
+                            else if (row.FitApproved == false) { <span class="badge-pending badge-pending--sm">Fail</span> }
+                            else if (remakeFromFit) { <span class="badge-pending badge-pending--sm sample-fit-remake-hint" title="Remaking after fit fail">Remake</span> }
+                            else { <span class="sample-fit-empty">—</span> }
+                        </td>
+                        <td class="td-actions sample-row-actions">
+                            <div class="sample-act-stack">
+                                <button type="button" class="btn btn-outline btn-sm" title="Print ticket for sewing table"
+                                        @onclick="() => OpenTicket(row.Id)">Ticket</button>
+                                @if (ShowAssignAndStart(row))
+                                {
+                                    <button type="button" class="btn btn-outline btn-sm sample-act-hero"
+                                            @onclick="() => OpenAssignForStart(row.Id)">Assign &amp; start make</button>
+                                }
+                                else if (ShouldShowQuickAdvanceHero(row))
+                                {
+                                    <button type="button" class="btn btn-outline btn-sm sample-act-hero"
+                                            @onclick="() => QuickAdvance(row)">
+                                        @SampleWorkflow.QuickAdvanceLabel(row.Status)
+                                    </button>
+                                }
+                                @if (ShowFactoryStage(row))
+                                {
+                                    <div class="sample-act-stage sample-act-stage--factory @(remakeFromFit ? "sample-act-stage--remake" : null)">
+                                        <span class="sample-act-stage__lbl">@(remakeFromFit ? "Factory · after fit fail" : "Factory")</span>
+                                        <div class="sample-act-stage__btns">
+                                            @if (_canFactory && CanFactoryStart(row) && !string.IsNullOrWhiteSpace(row.AssignedTo))
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => SetStatus(row.Id, SampleStatus.InDevelopment)">Start make</button>
+                                            }
+                                            @if (_canFactory && CanFactorySubmit(row))
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => SetStatus(row.Id, SampleStatus.Submitted)">Hand to review</button>
+                                            }
+                                            @if (_canFactory && row.Status == SampleStatus.FitFailed)
+                                            {
+                                                <button type="button" class="btn btn-gold btn-sm" @onclick="() => RequestRemake(row.Id)">Remake</button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                @if (ShowBuyerStage(row))
+                                {
+                                    <div class="sample-act-stage sample-act-stage--buyer sample-act-stage--review">
+                                        <span class="sample-act-stage__lbl">Review</span>
+                                        <div class="sample-act-stage__btns">
+                                            @if (_canReview && CanBuyerReceived(row))
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => SetStatus(row.Id, SampleStatus.Received)">Received</button>
+                                            }
+                                            @if (_canReview && CanBuyerReview(row))
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => SetStatus(row.Id, SampleStatus.UnderReview)">In review</button>
+                                            }
+                                            @if (_canReview && CanRecordFit(row))
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm sample-act-fit--pass" @onclick="() => RecordFit(row.Id, true)">Fit pass</button>
+                                                <button type="button" class="btn btn-outline btn-sm sample-act-fit--fail" @onclick="() => RecordFit(row.Id, false)">Fit fail</button>
+                                            }
+                                            @if (_canFinalize && CanFinalizeApprove(row))
+                                            {
+                                                <button type="button" class="btn btn-gold btn-sm" @onclick="() => Finalize(row.Id, true)">Approve</button>
+                                            }
+                                            @if (_canFinalize && CanFinalizeReject(row))
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm sample-act-fit--fail" @onclick="() => Finalize(row.Id, false)">Reject</button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                @if (ShowMetaStage(row))
+                                {
+                                    <div class="sample-act-stage sample-act-stage--meta">
+                                        <div class="sample-act-stage__btns">
+                                            @if (_canEditDetails && SampleWorkflow.IsOpen(row.Status))
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm sample-act-edit"
+                                                        title="Assignee, due date, notes"
+                                                        @onclick="() => ToggleExpand(row.Id)">
+                                                    @(_expandedId == row.Id ? "Close" : "Edit")
+                                                </button>
+                                            }
+                                            @if (_canCreate)
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm" title="Duplicate as new Pending request"
+                                                        @onclick="() => DuplicateRow(row.Id)">Duplicate</button>
+                                            }
+                                            @if (_canDelete)
+                                            {
+                                                <button type="button" class="btn btn-outline btn-sm sample-btn-delete" @onclick="() => DeleteRow(row.Id)">Delete</button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                    @if (_expandedId == row.Id)
+                    {
+                        <tr class="sample-detail-row">
+                            <td colspan="10">
+                                <div class="sample-detail-panel sample-detail-panel--compact">
+                                    <div class="sample-detail-bar">
+                                        <label class="sample-detail-field">
+                                            <span class="sample-detail-field__lbl">Assign</span>
+                                            <input class="form-input form-input--compact" @bind="_editAssigned" autocomplete="off" />
+                                        </label>
+                                        <label class="sample-detail-field sample-detail-field--due">
+                                            <span class="sample-detail-field__lbl">Due</span>
+                                            <input class="form-input form-input--compact" type="date" @bind="_editDue" />
+                                        </label>
+                                        <label class="sample-detail-field sample-detail-field--grow">
+                                            <span class="sample-detail-field__lbl">Notes</span>
+                                            <input class="form-input form-input--compact" @bind="_editNotes" placeholder="Fit, wash, construction…" autocomplete="off" />
+                                        </label>
+                                    </div>
+                                    <div class="sample-detail-actions sample-detail-actions--compact">
+                                        @if (_startAfterAssignSave && CanFactoryStart(row))
+                                        {
+                                            <button type="button" class="btn btn-gold btn-sm" @onclick="() => SaveDetailsAndStart(row.Id)">Save &amp; start make</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-gold btn-sm" @onclick="() => SaveDetails(row.Id)">Save details</button>
+                                        }
+                                        <button type="button" class="btn btn-outline btn-sm" @onclick="CancelExpand">Close</button>
+                                    </div>
+                                    <div class="sample-attachments">
+                                        <div class="sample-attachments__head">
+                                            <span class="sample-attachments__title">Photos &amp; files</span>
+                                            <InputFile class="sample-attach-input"
+                                                       OnChange="OnAttachmentSelected"
+                                                       accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+                                                       MaxAllowedSize="@MaxUploadBytes" />
+                                        </div>
+                                        <p class="sample-attachments__hint">JPEG, PNG, WebP, GIF, or PDF · max 8 MB · fit photos, markup scans</p>
+                                        @if (_attachmentList.Count == 0)
+                                        {
+                                            <p class="sample-attachments__empty">No files yet.</p>
+                                        }
+                                        else
+                                        {
+                                            <ul class="sample-attachments__list">
+                                                @foreach (var att in _attachmentList)
+                                                {
+                                                    <li class="sample-attachments__item">
+                                                        <NavLink class="sample-attachments__link" href="@($"module/samples/attachment/{att.Id}")">@att.FileName</NavLink>
+                                                        <span class="sample-attachments__meta">@att.UploadedBy · @att.UploadedAtUtc.ToLocalTime().ToString("g") · @(att.SizeBytes / 1024) KB</span>
+                                                        @if (_canEditDetails)
+                                                        {
+                                                            <button type="button" class="pp-btn-delete sample-attachments__del" title="Remove file"
+                                                                    @onclick="() => RemoveAttachment(att.Id)">Remove</button>
+                                                        }
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </div>
+                                    <div class="sample-audit">
+                                        <div class="sample-audit__title">Activity</div>
+                                        @if (_auditLoading)
+                                        {
+                                            <p class="sample-audit__empty">Loading…</p>
+                                        }
+                                        else if (_auditTrail.Count == 0)
+                                        {
+                                            <p class="sample-audit__empty">No activity logged yet. Moves are recorded from now on.</p>
+                                        }
+                                        else
+                                        {
+                                            <ul class="sample-audit__list">
+                                                @foreach (var evt in _auditTrail)
+                                                {
+                                                    <li class="sample-audit__item">
+                                                        <span class="sample-audit__time">@evt.OccurredAtUtc.ToLocalTime().ToString("g")</span>
+                                                        <span class="sample-audit__actor">@evt.Actor</span>
+                                                        <span class="sample-audit__text">@FormatAuditLine(evt)</span>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+        @if (FilteredRows.Count == 0 && !_loading)
+        {
+            <p class="tip sample-mgmt-empty">@EmptyQueueMessage</p>
+        }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string QueueAll = "all";
+    private const string QueueFactory = "factory";
+    private const string QueueBuyer = "buyer";
+    private const string QueueApproved = "approved";
+    private const string QueueRejected = "rejected";
+    private const string PeriodAll = "all";
+    private const string PeriodWeek = "week";
+    private const string PeriodMonth = "month";
+
+    private static readonly (string Key, string Label)[] QueueTabs =
+    [
+        (QueueAll, "All open"),
+        (QueueFactory, "Factory queue"),
+        (QueueBuyer, "Review queue"),
+        (QueueApproved, "Approved"),
+        (QueueRejected, "Rejected"),
+    ];
+
+    private static readonly (string Key, string Label)[] _periodTabs =
+    [
+        (PeriodAll, "All time"),
+        (PeriodWeek, "This week"),
+        (PeriodMonth, "This month"),
+    ];
+
+    private bool IsDoneQueue => _queueFilter is QueueApproved or QueueRejected;
+
+    private List<SampleRequest> _rows = [];
+    private List<global::Pattern.Core.Model.Pattern> _patterns = [];
+    private Dictionary<int, global::Pattern.Core.Model.Pattern> _patternMap = new();
+    private bool _loading = true;
+    private bool _busy;
+    private string _queueFilter = QueueAll;
+    private string _role = AppRoles.Designer;
+    private int? _scopePatternId;
+    private string _search = "";
+    private string _typeFilter = "";
+    private DateAlertFilterMode _dateAlertFilter = DateAlertFilterMode.None;
+
+    private enum DateAlertFilterMode
+    {
+        None,
+        All,
+        Overdue,
+        DueSoon
+    }
+    private static bool _sessionOverdueToastShown;
+    private bool _unassignedOnly;
+    private string _sort = "due";
+    private string _donePeriodFilter = PeriodAll;
+    private int _styleFilter;
+    private int? _expandedId;
+    private bool _startAfterAssignSave;
+    private string _editAssigned = "";
+    private string _editNotes = "";
+    private DateTime? _editDue;
+    private string _newTypeHint = SampleType.Describe(SampleType.Proto);
+
+    private int _newPatternId;
+    private string _newType = SampleType.Proto;
+    private string _newSize = "M";
+    private string _newColor = "";
+    private string _newAssignedTo = "";
+    private string _newNotes = "";
+    private DateTime? _newDue;
+    private int _listWindowMonths = 6;
+    private List<SampleRequestAuditEntry> _auditTrail = [];
+    private bool _auditLoading;
+    private List<SampleAttachment> _attachmentList = [];
+    private const long MaxUploadBytes = 8 * 1024 * 1024;
+
+    private bool _canCreate;
+    private bool _canEditStatus;
+    private bool _canEditDetails;
+    private bool _canFactory;
+    private bool _canReview;
+    private bool _canFinalize;
+    private bool _canDelete;
+
+    private int OpenCount => _rows.Count(r => SampleWorkflow.IsOpen(r.Status));
+    private int FactoryQueueCount => _rows.Count(r => SampleWorkflow.IsFactoryQueue(r.Status));
+    private int BuyerQueueCount => _rows.Count(r => SampleWorkflow.IsBuyerQueue(r.Status));
+    private int OverdueCount => _rows.Count(r => SampleWorkflow.IsOverdue(r));
+    private int DueSoonCount => _rows.Count(r => SampleWorkflow.IsDueSoon(r) && !SampleWorkflow.IsOverdue(r));
+    private int DueAlertTotal => OverdueCount + DueSoonCount;
+
+    private string EmptyQueueMessage => _queueFilter switch
+    {
+        QueueRejected when !_rows.Any(r => SampleStatus.Normalize(r.Status) == SampleStatus.Rejected)
+            => "No rejected samples in this list window. Rejects appear after final decline from the review queue.",
+        QueueApproved when !_rows.Any(r => SampleStatus.Normalize(r.Status) == SampleStatus.Approved)
+            => "No approved samples in this list window.",
+        _ when _rows.Count > 0 && FilteredRows.Count == 0
+            => "No samples match your filters. Clear search or filters.",
+        _ => "No samples in this queue.",
+    };
+
+    private List<SampleRequest> VisibleRows => _queueFilter switch
+    {
+        QueueFactory => _rows.Where(r => SampleWorkflow.IsFactoryQueue(r.Status)).ToList(),
+        QueueBuyer => _rows.Where(r => SampleWorkflow.IsBuyerQueue(r.Status)).ToList(),
+        QueueApproved => _rows.Where(r => SampleStatus.Normalize(r.Status) == SampleStatus.Approved).ToList(),
+        QueueRejected => _rows.Where(r => SampleStatus.Normalize(r.Status) == SampleStatus.Rejected).ToList(),
+        _ => _rows.Where(r => SampleWorkflow.IsOpen(r.Status)).ToList(),
+    };
+
+    private List<SampleRequest> FilteredRows
+    {
+        get
+        {
+            IEnumerable<SampleRequest> q = VisibleRows;
+            if (!string.IsNullOrWhiteSpace(_search))
+            {
+                var term = _search.Trim();
+                q = q.Where(r =>
+                {
+                    _patternMap.TryGetValue(r.PatternId, out var p);
+                    var code = p?.Code ?? "";
+                    return code.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.AssignedTo.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.RequestedBy.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.FitReviewedBy.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.FitNotes.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.RequestType.Contains(term, StringComparison.OrdinalIgnoreCase);
+                });
+            }
+            if (!string.IsNullOrWhiteSpace(_typeFilter))
+                q = q.Where(r => r.RequestType == _typeFilter);
+            if (IsDoneQueue)
+            {
+                if (_styleFilter > 0)
+                    q = q.Where(r => r.PatternId == _styleFilter);
+                if (_donePeriodFilter != PeriodAll)
+                {
+                    var today = DateTime.Today;
+                    var start = _donePeriodFilter == PeriodWeek
+                        ? StartOfWeekMonday(today)
+                        : new DateTime(today.Year, today.Month, 1);
+                    q = q.Where(r =>
+                    {
+                        var at = (r.FitReviewedAt ?? r.RequestedAt).ToLocalTime().Date;
+                        return at >= start && at <= today;
+                    });
+                }
+            }
+            else
+            {
+                q = _dateAlertFilter switch
+                {
+                    DateAlertFilterMode.All => q.Where(r => SampleWorkflow.IsOverdue(r) || SampleWorkflow.IsDueSoon(r)),
+                    DateAlertFilterMode.Overdue => q.Where(r => SampleWorkflow.IsOverdue(r)),
+                    DateAlertFilterMode.DueSoon => q.Where(r => SampleWorkflow.IsDueSoon(r)),
+                    _ => q
+                };
+                if (_unassignedOnly)
+                    q = q.Where(r => string.IsNullOrWhiteSpace(r.AssignedTo));
+            }
+
+            var list = q.ToList();
+            if (IsDoneQueue)
+            {
+                return _sort switch
+                {
+                    "style" => list.OrderBy(r => _patternMap.GetValueOrDefault(r.PatternId)?.Code ?? "", StringComparer.OrdinalIgnoreCase).ToList(),
+                    "newest" => list.OrderByDescending(r => r.RequestedAt).ToList(),
+                    _ => list.OrderByDescending(r => r.FitReviewedAt ?? r.RequestedAt).ToList(),
+                };
+            }
+
+            return _sort switch
+            {
+                "newest" => list.OrderByDescending(r => r.RequestedAt).ToList(),
+                "style" => list.OrderBy(r => _patternMap.GetValueOrDefault(r.PatternId)?.Code ?? "", StringComparer.OrdinalIgnoreCase).ToList(),
+                _ => list.OrderBy(r => r.DueAt ?? DateTime.MaxValue).ThenBy(r => r.RequestedAt).ToList(),
+            };
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        ResolveRole();
+        _listWindowMonths = SampleService.SampleListWindowMonths;
+        _newDue = DateTime.Today.AddDays(7);
+        Navigation.LocationChanged += OnLocationChanged;
+        var pid = DesktopShellNavigation.PatternIdFromUri(Navigation);
+        _scopePatternId = pid is > 0 ? pid : null;
+        Reload(pid);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        var pid = DesktopShellNavigation.PatternIdFromUri(Navigation);
+        _scopePatternId = pid is > 0 ? pid : null;
+        Reload(pid);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private void OnNewTypeChanged() => _newTypeHint = SampleType.Describe(_newType);
+
+    private void OnNewPatternChanged() => SyncNewSizeFromPattern();
+
+    private void SyncNewSizeFromPattern()
+    {
+        if (!_patternMap.TryGetValue(_newPatternId, out var pattern))
+            return;
+
+        var baseSize = string.IsNullOrWhiteSpace(pattern.BaseSize) ? "M" : pattern.BaseSize.Trim();
+        _newSize = StyleOptionCatalog.BuiltInBaseSizes
+            .FirstOrDefault(s => s.Equals(baseSize, StringComparison.OrdinalIgnoreCase)) ?? "M";
+    }
+
+    private static string? RowClass(bool overdue, bool dueSoon, bool remakeFromFit)
+    {
+        if (remakeFromFit) return "sample-row--remake-fit";
+        return overdue ? "sample-row--overdue" : dueSoon ? "sample-row--due-soon" : null;
+    }
+
+    private void ResolveRole()
+    {
+        var user = Auth.Current;
+        _role = AppRoles.ResolvePrimaryRole(user);
+
+        _canCreate = SampleWorkflow.CanCreateRequest(_role);
+        _canEditStatus = SampleWorkflow.CanEditSampleStatus(_role);
+        _canEditDetails = SampleWorkflow.CanUpdateSampleDetails(_role);
+        _canFactory = SampleWorkflow.CanRecordFactoryStep(_role);
+        _canReview = SampleWorkflow.CanRecordReviewStep(_role);
+        _canFinalize = SampleWorkflow.CanFinalize(_role);
+        _canDelete = SampleWorkflow.CanDelete(_role);
+    }
+
+    private void Reload(int? filterPatternId)
+    {
+        _loading = true;
+        _expandedId = null;
+        _patterns = PatternService.GetAll().ToList();
+        _patternMap = _patterns.ToDictionary(p => p.Id);
+        _rows = (filterPatternId is int pid && pid > 0
+            ? SampleService.GetByPattern(pid)
+            : SampleService.GetAll()).ToList();
+
+        if (_newPatternId == 0 && _patterns.Count > 0)
+            _newPatternId = filterPatternId ?? _patterns[0].Id;
+        else if (filterPatternId is int p2 && p2 > 0)
+            _newPatternId = p2;
+
+        SyncNewSizeFromPattern();
+
+        _loading = false;
+        _listWindowMonths = SampleService.SampleListWindowMonths;
+
+        if (!_sessionOverdueToastShown && OverdueCount > 0)
+        {
+            _sessionOverdueToastShown = true;
+            var n = OverdueCount;
+            Toast.Show(
+                "Samples past due",
+                n == 1 ? "1 open sample is past its due date." : $"{n} open samples are past their due date.",
+                DesktopToastType.Warning,
+                "⚠");
+        }
+    }
+
+    private void OnListWindowChanged(ChangeEventArgs e)
+    {
+        if (_busy) return;
+        if (!int.TryParse(e.Value?.ToString(), out var months)) return;
+        var prior = SampleService.SampleListWindowMonths;
+        if (months == prior) return;
+
+        _listWindowMonths = months;
+        if (!SampleService.TrySetListWindowMonths(months, out var err))
+        {
+            Toast.Show("List window", err ?? "Could not save.", DesktopToastType.Error, "⚠");
+            _listWindowMonths = prior;
+            return;
+        }
+
+        var label = months == 0 ? "Showing all samples." : $"Showing last {months} months.";
+        Toast.Show("List window", label + " Saved for all users.", DesktopToastType.Success);
+        Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        Navigation.Refresh();
+    }
+
+    private void SetDateAlertFilter(DateAlertFilterMode mode)
+    {
+        _dateAlertFilter = _dateAlertFilter == mode ? DateAlertFilterMode.None : mode;
+    }
+
+    private void ToggleExpand(int id)
+    {
+        if (_expandedId == id)
+        {
+            _expandedId = null;
+            _startAfterAssignSave = false;
+            _auditTrail = [];
+            _attachmentList = [];
+            return;
+        }
+        OpenAssign(id);
+    }
+
+    private void OpenAssign(int id)
+    {
+        var row = _rows.FirstOrDefault(r => r.Id == id);
+        if (row is null) return;
+        _expandedId = id;
+        _editAssigned = row.AssignedTo;
+        _editNotes = row.FitNotes;
+        _editDue = row.DueAt?.ToLocalTime().Date;
+        LoadAudit(id);
+        LoadAttachments(id);
+    }
+
+    private void LoadAudit(int sampleId)
+    {
+        _auditLoading = true;
+        _auditTrail = SampleService.GetAuditTrail(sampleId).ToList();
+        _auditLoading = false;
+    }
+
+    private void LoadAttachments(int sampleId) =>
+        _attachmentList = SampleService.GetAttachments(sampleId).ToList();
+
+    private async Task OnAttachmentSelected(InputFileChangeEventArgs e)
+    {
+        if (_expandedId is not int id) return;
+        var file = e.File;
+        if (file.Size > MaxUploadBytes)
+        {
+            Toast.Show("Attach", "File must be 8 MB or smaller.", DesktopToastType.Error, "⚠");
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxUploadBytes);
+            if (SampleService.AddAttachment(id, file.Name, file.ContentType, stream, CurrentActor()) is null)
+            {
+                Toast.Show("Attach", "Could not save.", DesktopToastType.Error, "⚠");
+                return;
+            }
+
+            LoadAttachments(id);
+            LoadAudit(id);
+            Toast.Show("Attach", "File added.", DesktopToastType.Success);
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Attach", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void RemoveAttachment(int attachmentId)
+    {
+        if (_expandedId is not int id) return;
+        try
+        {
+            if (!SampleService.DeleteAttachment(attachmentId, CurrentActor()))
+            {
+                Toast.Show("Attach", "Could not remove.", DesktopToastType.Error, "⚠");
+                return;
+            }
+
+            LoadAttachments(id);
+            LoadAudit(id);
+            Toast.Show("Attach", "Removed.", DesktopToastType.Success);
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Attach", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void OpenAssignForStart(int id)
+    {
+        _startAfterAssignSave = true;
+        OpenAssign(id);
+    }
+
+    private void CancelExpand()
+    {
+        _expandedId = null;
+        _startAfterAssignSave = false;
+        _auditTrail = [];
+        _attachmentList = [];
+    }
+
+    private static string FormatAuditLine(SampleRequestAuditEntry evt)
+    {
+        if (!string.IsNullOrWhiteSpace(evt.Detail))
+        {
+            if (!string.IsNullOrWhiteSpace(evt.FromStatus) && !string.IsNullOrWhiteSpace(evt.ToStatus)
+                && evt.FromStatus != evt.ToStatus)
+                return $"{evt.FromStatus} → {evt.ToStatus} — {evt.Detail}";
+            return evt.Detail;
+        }
+
+        if (!string.IsNullOrWhiteSpace(evt.FromStatus) && !string.IsNullOrWhiteSpace(evt.ToStatus))
+            return $"{evt.FromStatus} → {evt.ToStatus}";
+
+        return evt.EventKind switch
+        {
+            SampleAuditKinds.Created => "Request created",
+            SampleAuditKinds.Duplicated => "Duplicate created",
+            SampleAuditKinds.AttachmentAdded => "File uploaded",
+            SampleAuditKinds.AttachmentRemoved => "File removed",
+            _ => evt.EventKind,
+        };
+    }
+
+    private string CurrentActor() => Auth.Current.Identity?.Name ?? "user";
+
+    private void SaveDetails(int id)
+    {
+        try
+        {
+            if (SampleService.UpdateDetails(id, _editAssigned, _editDue, _editNotes, CurrentActor()) is null)
+            {
+                Toast.Show("Details", "Could not save.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            Toast.Show("Details", "Saved.", DesktopToastType.Success);
+            _expandedId = null;
+            _startAfterAssignSave = false;
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Details", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void SaveDetailsAndStart(int id)
+    {
+        if (string.IsNullOrWhiteSpace(_editAssigned))
+        {
+            Toast.Show("Assign", "Enter who will sew this sample.", DesktopToastType.Error, "⚠");
+            return;
+        }
+        try
+        {
+            if (SampleService.UpdateDetails(id, _editAssigned, _editDue, _editNotes, CurrentActor()) is null)
+            {
+                Toast.Show("Details", "Could not save.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            SetStatus(id, SampleStatus.InDevelopment);
+            _expandedId = null;
+            _startAfterAssignSave = false;
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Assign", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void QuickAdvance(SampleRequest row)
+    {
+        if (row.Status == SampleStatus.Pending && string.IsNullOrWhiteSpace(row.AssignedTo))
+        {
+            OpenAssignForStart(row.Id);
+            return;
+        }
+
+        try
+        {
+            var user = Auth.Current.Identity?.Name ?? "designer";
+            if (SampleService.AdvanceLinearStep(row.Id, user) is null)
+            {
+                Toast.Show("Next step", "Could not advance.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            Toast.Show("Next step", SampleWorkflow.QuickAdvanceLabel(row.Status) ?? "Updated", DesktopToastType.Success);
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Next step", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void DuplicateRow(int id)
+    {
+        try
+        {
+            var user = Auth.Current.Identity?.Name ?? "designer";
+            if (SampleService.Duplicate(id, user) is null)
+            {
+                Toast.Show("Duplicate", "Could not duplicate.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            Toast.Show("Duplicate", "New Pending request created.", DesktopToastType.Success);
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Duplicate", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void SelectQueue(string key)
+    {
+        _queueFilter = key;
+        if (key is QueueApproved or QueueRejected)
+        {
+            _sort = "decided-desc";
+            _dateAlertFilter = DateAlertFilterMode.None;
+            _unassignedOnly = false;
+        }
+        else if (_sort == "decided-desc")
+            _sort = "due";
+    }
+
+    private static DateTime StartOfWeekMonday(DateTime day)
+    {
+        var diff = ((int)day.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+        return day.AddDays(-diff).Date;
+    }
+
+    private static string PipelinePillClass(string status) =>
+        SampleWorkflow.FactoryStatuses.Contains(status) ? "sample-pipeline-pill--factory"
+        : status is SampleStatus.Approved or SampleStatus.Rejected ? "sample-pipeline-pill--done"
+        : "sample-pipeline-pill--buyer";
+
+    private static string StatusBadgeClass(string? status) => SampleStatus.Normalize(status) switch
+    {
+        SampleStatus.Pending => "sample-status-badge--pending",
+        SampleStatus.InDevelopment or SampleStatus.Submitted => "sample-status-badge--factory",
+        SampleStatus.Received or SampleStatus.UnderReview => "sample-status-badge--review",
+        SampleStatus.FitPassed => "sample-status-badge--fit-pass",
+        SampleStatus.FitFailed => "sample-status-badge--fit-fail",
+        SampleStatus.Approved => "sample-status-badge--approved",
+        SampleStatus.Rejected => "sample-status-badge--rejected",
+        _ => "",
+    };
+
+    private static IEnumerable<string> AllowedStatuses(string current)
+    {
+        var norm = SampleStatus.Normalize(current);
+        yield return norm;
+        foreach (var n in SampleWorkflow.SuggestedNextStatuses(current))
+        {
+            if (n != norm)
+                yield return n;
+        }
+    }
+
+    private static bool CanFactoryStart(SampleRequest row) => row.Status is SampleStatus.Pending;
+    private static bool CanFactorySubmit(SampleRequest row) => row.Status is SampleStatus.InDevelopment;
+    private static bool CanBuyerReceived(SampleRequest row) => row.Status is SampleStatus.Submitted;
+    private static bool CanBuyerReview(SampleRequest row) => row.Status is SampleStatus.Received;
+    private static bool CanRecordFit(SampleRequest row) =>
+        row.Status is SampleStatus.Received or SampleStatus.UnderReview;
+    private static bool CanFinalizeApprove(SampleRequest row) => row.Status is SampleStatus.FitPassed;
+    private static bool CanFinalizeReject(SampleRequest row) =>
+        row.Status is SampleStatus.FitPassed or SampleStatus.FitFailed;
+
+    private bool ShowAssignAndStart(SampleRequest row) =>
+        _canFactory && _canEditDetails && CanFactoryStart(row) && string.IsNullOrWhiteSpace(row.AssignedTo);
+
+    private bool ShowFactoryStage(SampleRequest row) =>
+        _canFactory && ((CanFactoryStart(row) && !string.IsNullOrWhiteSpace(row.AssignedTo))
+            || CanFactorySubmit(row)
+            || row.Status == SampleStatus.FitFailed);
+
+    private bool ShowBuyerStage(SampleRequest row) =>
+        (_canReview && (CanBuyerReceived(row) || CanBuyerReview(row) || CanRecordFit(row)))
+        || (_canFinalize && (CanFinalizeApprove(row) || CanFinalizeReject(row)));
+
+    private bool ShowMetaStage(SampleRequest row) =>
+        (_canEditDetails && SampleWorkflow.IsOpen(row.Status)) || _canCreate || _canDelete;
+
+    private static string NotePreview(string notes)
+    {
+        var t = notes.Trim().ReplaceLineEndings(" ");
+        return t.Length <= 36 ? t : t[..33] + "…";
+    }
+
+    private bool ShouldShowQuickAdvanceHero(SampleRequest row)
+    {
+        if (!SampleWorkflow.CanQuickAdvance(_role, row.Status))
+            return false;
+        if (row.Status == SampleStatus.FitPassed && !_canFinalize)
+            return false;
+        if (ShowAssignAndStart(row))
+            return false;
+        if (_canFactory && CanFactoryStart(row) && !string.IsNullOrWhiteSpace(row.AssignedTo))
+            return false;
+        if (_canFactory && CanFactorySubmit(row))
+            return false;
+        if (ShowBuyerStage(row))
+            return false;
+        return true;
+    }
+
+    private void CreateRequest()
+    {
+        if (_busy || _newPatternId <= 0) return;
+        _busy = true;
+        try
+        {
+            var user = Auth.Current.Identity?.Name ?? "designer";
+            SampleService.Create(_newPatternId, _newType, _newSize, _newColor, user, _newDue, _newAssignedTo, _newNotes);
+            Toast.Show("Sample", "Request sent (Pending → factory queue).", DesktopToastType.Success);
+            _newNotes = "";
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Sample", ex.InnerException?.Message ?? ex.Message, DesktopToastType.Error, "⚠");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void SetStatus(int id, string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return;
+        try
+        {
+            if (SampleService.UpdateStatus(id, status, CurrentActor()) is null)
+            {
+                Toast.Show("Status", "Could not update.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            Toast.Show("Status", "Updated.", DesktopToastType.Success);
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Status", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void RecordFit(int id, bool approved)
+    {
+        try
+        {
+            var user = Auth.Current.Identity?.Name ?? "designer";
+            if (SampleService.RecordFit(id, approved, user, null) is null)
+            {
+                Toast.Show("Fit", "Could not record.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            Toast.Show("Fit", approved ? "Fit passed." : "Fit failed.",
+                approved ? DesktopToastType.Success : DesktopToastType.Warning);
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Fit", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void Finalize(int id, bool approved)
+    {
+        try
+        {
+            var user = Auth.Current.Identity?.Name ?? "designer";
+            if (SampleService.RecordFinalDecision(id, approved, user, null) is null)
+            {
+                Toast.Show("Decision", "Could not record.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            Toast.Show("Decision",
+                approved ? "Approved. Open Approved samples in the sidebar to find it." : "Rejected.",
+                approved ? DesktopToastType.Success : DesktopToastType.Warning);
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Decision", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void RequestRemake(int id)
+    {
+        try
+        {
+            var user = Auth.Current.Identity?.Name ?? "designer";
+            if (SampleService.RequestRemake(id, user, "Remake from sample queue") is null)
+            {
+                Toast.Show("Remake", "Could not start remake.", DesktopToastType.Error, "⚠");
+                return;
+            }
+            Toast.Show("Remake", "Back in development; proto revision bumped if applicable.", DesktopToastType.Success);
+            Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+        }
+        catch (Exception ex)
+        {
+            Toast.Show("Remake", ex.Message, DesktopToastType.Error, "⚠");
+        }
+    }
+
+    private void OpenTicket(int id) => Navigation.NavigateTo($"module/samples/ticket/{id}?print=1");
+
+    private void DeleteRow(int id)
+    {
+        if (!SampleService.Delete(id))
+        {
+            Toast.Show("Delete", "Could not delete.", DesktopToastType.Error, "⚠");
+            return;
+        }
+        Toast.Show("Delete", "Sample removed.", DesktopToastType.Success);
+        Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
+    }
+}

@@ -15,15 +15,22 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<div class="patternpro-dashboard">
-    <header class="dash-header">
-        <div class="dash-header__main">
-            <div class="dash-eyebrow"><span class="dash-eyebrow__rule"></span> Dashboard</div>
-            <h1 class="dash-title">Pattern workspace</h1>
-            <p class="dash-sub">Bottom wear — denim, chinos, trousers &amp; more · <span class="dash-fit-tag">@_vm.CurrentStyleLabel</span></p>
+<div class="patternpro-dashboard patternpro-dashboard--clean">
+    <header class="dash-header dash-header--clean">
+        <div class="dash-header__row">
+            <div class="dash-header__main">
+                <div class="dash-eyebrow"><span class="dash-eyebrow__rule"></span> Dashboard</div>
+                <h1 class="dash-title">Pattern workspace</h1>
+                <p class="dash-sub">Bottom wear — denim, chinos, trousers &amp; more · <span class="dash-fit-tag">@_vm.CurrentStyleLabel</span></p>
+            </div>
+            <div class="dash-header__actions">
+                <NavLink class="btn-dash btn-dash--ghost" href="module/style-sheet">Style Sheet</NavLink>
+                <NavLink class="btn-dash btn-dash--ghost" href="module/samples">Samples@(_vm.OpenSampleCount > 0 ? $" ({_vm.OpenSampleCount})" : "")</NavLink>
+                <NavLink class="btn-dash btn-dash--ghost" href="@FirstCanvasHref">Canvas</NavLink>
+                <button type="button" class="btn-dash btn-dash--primary" @onclick="OpenCreateAsync">+ New pattern</button>
+            </div>
         </div>
-        <div class="dash-header__aside">
-            <div class="dash-kpi-strip" aria-label="Key metrics">
+        <div class="dash-kpi-strip dash-kpi-strip--grid" aria-label="Key metrics">
                 <div class="dash-kpi stat-card">
                     <div class="dash-kpi__val">@_vm.ActivePatternCount</div>
                     <div class="dash-kpi__label">Active</div>
@@ -57,55 +64,92 @@
                     <div class="dash-kpi__meta">Per style</div>
                 </div>
             </div>
-            <div class="dash-header__actions">
-                <NavLink class="btn-dash btn-dash--ghost" href="module/style-sheet">Style Sheet</NavLink>
-                <NavLink class="btn-dash btn-dash--ghost" href="@FirstCanvasHref">Canvas</NavLink>
-                <button type="button" class="btn-dash btn-dash--primary" @onclick="OpenCreateAsync">+ New pattern</button>
+        <div class="dash-kpi-strip dash-kpi-strip--grid dash-kpi-strip--samples" aria-label="Sample pipeline workload">
+            <div class="dash-kpi-strip__eyebrow">Sample pipeline</div>
+            <div class="dash-kpi-strip dash-kpi-strip--grid dash-kpi-strip__grid">
+                <NavLink class="dash-kpi stat-card dash-kpi--link" href="module/samples" title="All open samples">
+                    <div class="dash-kpi__val">@_vm.OpenSampleCount</div>
+                    <div class="dash-kpi__label">Open</div>
+                    <div class="dash-kpi__meta">Active requests</div>
+                </NavLink>
+                <div class="dash-kpi__div" aria-hidden="true"></div>
+                <NavLink class="dash-kpi stat-card dash-kpi--link" href="module/samples" title="Factory queue">
+                    <div class="dash-kpi__val">@_vm.FactorySampleQueueCount</div>
+                    <div class="dash-kpi__label">Factory</div>
+                    <div class="dash-kpi__meta">Make &amp; handoff</div>
+                </NavLink>
+                <div class="dash-kpi__div" aria-hidden="true"></div>
+                <NavLink class="dash-kpi stat-card dash-kpi--link" href="module/samples" title="Review queue">
+                    <div class="dash-kpi__val">@_vm.ReviewSampleQueueCount</div>
+                    <div class="dash-kpi__label">Review</div>
+                    <div class="dash-kpi__meta">Fit &amp; sign-off</div>
+                </NavLink>
+                <div class="dash-kpi__div" aria-hidden="true"></div>
+                <NavLink class="@($"dash-kpi stat-card dash-kpi--link{(_vm.SampleDueSoonCount > 0 ? " dash-kpi--soon" : "")}")" href="module/samples" title="Due within 3 days">
+                    <div class="dash-kpi__val">@_vm.SampleDueSoonCount</div>
+                    <div class="dash-kpi__label">Due soon</div>
+                    <div class="dash-kpi__meta">Next 3 days</div>
+                </NavLink>
+                <div class="dash-kpi__div" aria-hidden="true"></div>
+                <NavLink class="@($"dash-kpi stat-card dash-kpi--link{(_vm.SampleOverdueCount > 0 ? " dash-kpi--warn" : "")}")" href="module/samples" title="Past due samples">
+                    <div class="dash-kpi__val">@_vm.SampleOverdueCount</div>
+                    <div class="dash-kpi__label">Overdue</div>
+                    <div class="dash-kpi__meta">Past due date</div>
+                </NavLink>
             </div>
         </div>
     </header>
 
-    <div class="plm-alerts plm-alerts--row" role="status">
-        @if (_vm.OverdueCount == 0 && _vm.DueThisWeekCount == 0 && _vm.BulkReadyCount == 0)
-        {
-            <div class="plm-alert plm-alert--clear">
-                <strong>PLM status clear</strong>
-                <span>— no overdue, due-this-week, or bulk nudges</span>
-            </div>
-        }
-        else
-        {
+    @if (_vm.SampleOverdueCount > 0 || _vm.SampleDueSoonCount > 0)
+    {
+        <div class="plm-alerts plm-alerts--row plm-alerts--compact" role="status" aria-label="Sample date alerts">
+            @if (_vm.SampleOverdueCount > 0)
+            {
+                <NavLink class="plm-alert plm-alert--overdue" href="module/samples">
+                    <strong>@_vm.SampleOverdueCount</strong>
+                    <span>Sample@( _vm.SampleOverdueCount == 1 ? "" : "s") past due</span>
+                </NavLink>
+            }
+            @if (_vm.SampleDueSoonCount > 0)
+            {
+                <NavLink class="plm-alert plm-alert--due" href="module/samples">
+                    <strong>@_vm.SampleDueSoonCount</strong>
+                    <span>Due within 3 days</span>
+                </NavLink>
+            }
+        </div>
+    }
+
+    @if (_vm.OverdueCount > 0 || _vm.DueThisWeekCount > 0 || _vm.BulkReadyCount > 0)
+    {
+        <div class="plm-alerts plm-alerts--row plm-alerts--compact" role="status">
             @if (_vm.OverdueCount > 0)
             {
                 <button type="button" class="plm-alert plm-alert--overdue plm-alert--clickable @(_plmFilter == "overdue" ? "plm-alert--active" : "")"
                         title="Filter table to overdue patterns" @onclick='() => SelectPlmFilter("overdue")'>
-                    <strong>@_vm.OverdueCount overdue</strong>
-                    <span>— past due date</span>
+                    <strong>@_vm.OverdueCount</strong>
+                    <span>Overdue</span>
                 </button>
             }
             @if (_vm.DueThisWeekCount > 0)
             {
                 <button type="button" class="plm-alert plm-alert--due plm-alert--clickable @(_plmFilter == "due-week" ? "plm-alert--active" : "")"
                         title="Filter table to patterns due this week" @onclick='() => SelectPlmFilter("due-week")'>
-                    <strong>@_vm.DueThisWeekCount due this week</strong>
-                    <span>— Mon–Sun</span>
+                    <strong>@_vm.DueThisWeekCount</strong>
+                    <span>Due this week</span>
                 </button>
             }
             @if (_vm.BulkReadyCount > 0)
             {
                 <button type="button" class="plm-alert plm-alert--bulk plm-alert--clickable @(_plmFilter == "bulk-ready" ? "plm-alert--active" : "")"
                         title="Filter table to factory-ready patterns not on Bulk lifecycle" @onclick='() => SelectPlmFilter("bulk-ready")'>
-                    <strong>@_vm.BulkReadyCount factory-ready</strong>
-                    <span>— set lifecycle to Bulk in</span>
-                    <NavLink href="module/style-sheet" @onclick:stopPropagation="true">Style Sheet</NavLink>
-                    @if (_vm.BulkLifecycleNudges.Count > 0)
-                    {
-                        <span class="plm-alert__codes">(@string.Join(", ", _vm.BulkLifecycleNudges.Select(n => n.Code)))</span>
-                    }
+                    <strong>@_vm.BulkReadyCount</strong>
+                    <span>Factory-ready → Bulk</span>
                 </button>
+                <NavLink class="plm-alert plm-alert--link" href="module/style-sheet">Style Sheet</NavLink>
             }
-        }
-    </div>
+        </div>
+    }
 
     @if (!string.IsNullOrEmpty(_message))
     {
@@ -113,41 +157,44 @@
     }
 
     <div class="tbl-wrap tbl-wrap--primary">
-        <div class="tbl-header">
-            <span class="tbl-label">All patterns</span>
-            <div class="tbl-search">
-                <input type="search" placeholder="Search…" @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
+        <div class="tbl-header tbl-header--clean">
+            <div class="tbl-header__row">
+                <span class="tbl-label">All patterns</span>
+                <div class="tbl-search">
+                    <input type="search" placeholder="Search code or name…" @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
+                </div>
+                <span class="tbl-range td-mono">@TableRangeLabel</span>
             </div>
-            <span class="td-mono" style="color:var(--ink4)">@TableRangeLabel</span>
-            @if (_category != "All")
-            {
-                <button type="button" class="cat-tab cat-tab--clear" @onclick='() => SelectCategory("All")'>Clear product line</button>
-            }
-            @if (_plmFilter != null)
-            {
-                <button type="button" class="cat-tab cat-tab--clear" @onclick="ClearPlmFilter">Clear PLM filter</button>
-            }
-            @foreach (var cat in _vm.CategoryTabs)
-            {
-                <button type="button" class="cat-tab @(_category == cat ? "active" : "")" @onclick="() => SelectCategory(cat)">@cat</button>
-            }
-            <div style="flex:1"></div>
-            <button type="button" class="btn btn-gold btn-sm" @onclick="OpenCreateAsync">+ Add</button>
+            <div class="tbl-header__filters cat-tabs--scroll">
+                @if (_category != "All")
+                {
+                    <button type="button" class="cat-tab cat-tab--clear" @onclick='() => SelectCategory("All")'>Clear line</button>
+                }
+                @if (_plmFilter != null)
+                {
+                    <button type="button" class="cat-tab cat-tab--clear" @onclick="ClearPlmFilter">Clear filter</button>
+                }
+                @foreach (var cat in _vm.CategoryTabs)
+                {
+                    <button type="button" class="cat-tab @(_category == cat ? "active" : "")" @onclick="() => SelectCategory(cat)">@cat</button>
+                }
+            </div>
         </div>
-        <table>
+        <div class="tbl-scroll">
+        <table class="dash-table">
             <thead>
                 <tr>
-                    <th @onclick='() => SortBy("code")'>Code</th>
-                    <th @onclick='() => SortBy("name")'>Name</th>
-                    <th>Season</th>
-                    <th>Lifecycle</th>
-                    <th @onclick='() => SortBy("style")'>Fit</th>
-                    <th>Base</th>
-                    <th>Pieces</th>
-                    <th>Status</th>
-                    <th>Due</th>
-                    <th>Updated</th>
-                    <th></th>
+                    <th class="col-code" @onclick='() => SortBy("code")'>Code</th>
+                    <th class="col-name" @onclick='() => SortBy("name")'>Name</th>
+                    <th class="col-season">Season</th>
+                    <th class="col-lc">Lifecycle</th>
+                    <th class="col-fit" @onclick='() => SortBy("style")'>Fit</th>
+                    <th class="col-base">Base</th>
+                    <th class="col-pcs">Pcs</th>
+                    <th class="col-status">Status</th>
+                    <th class="col-due">Due</th>
+                    <th class="col-upd">Updated</th>
+                    <th class="col-actions" aria-label="Actions"></th>
                 </tr>
             </thead>
             <tbody>
@@ -155,11 +202,11 @@
                 {
                     <tr class="@(p.IsOverdue ? "row-overdue" : "")">
                         <td class="td-mono td-bold">@p.Code</td>
-                        <td class="td-bold">
-                            @p.Name
+                        <td class="td-bold dash-name-cell">
+                            <span class="dash-name-cell__title">@p.Name</span>
                             @if (!string.IsNullOrEmpty(p.ProductionBadgeLabel))
                             {
-                                <span class="tag @p.ProductionBadgeCss">@p.ProductionBadgeLabel</span>
+                                <span class="tag tag--sm @p.ProductionBadgeCss">@p.ProductionBadgeLabel</span>
                             }
                         </td>
                         <td class="td-mono">@p.Season</td>
@@ -179,20 +226,21 @@
                             <input type="date" class="status-select" value="@p.DueDateIso"
                                    @onchange="e => OnDueDateChanged(p.Id, e)" />
                         </td>
-                        <td class="td-mono" style="color:var(--ink4)">@p.Date</td>
-                        <td>
-                            <div class="action-btns">
-                                <NavLink class="btn btn-outline btn-sm" href="@($"module/pieces?patternId={p.Id}&style={p.StyleKey}")">Pieces</NavLink>
-                                <NavLink class="btn btn-outline btn-sm" href="@($"module/canvas?patternId={p.Id}&style={p.StyleKey}")">Canvas</NavLink>
-                                <NavLink class="btn btn-outline btn-sm" href="@($"module/export?patternId={p.Id}&style={p.StyleKey}")">Export</NavLink>
-                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => Duplicate(p.Id)">Copy</button>
-                                <button type="button" class="pp-btn-delete" @onclick="() => Delete(p.Id, p.Code)">Delete</button>
+                        <td class="td-mono td-muted">@p.Date</td>
+                        <td class="td-actions">
+                            <div class="dash-row-actions">
+                                <NavLink class="btn-open" href="@($"module/pieces?patternId={p.Id}&style={p.StyleKey}")" title="Open pieces">Open</NavLink>
+                                <NavLink class="btn-canvas-row" href="@($"module/canvas?patternId={p.Id}&style={p.StyleKey}")" title="Canvas editor">Canvas</NavLink>
+                                <NavLink class="btn-dl" href="@($"module/export?patternId={p.Id}&style={p.StyleKey}")" title="Export">Export</NavLink>
+                                <button type="button" class="btn-dup-row" title="Duplicate pattern" @onclick="() => Duplicate(p.Id)">Copy</button>
+                                <button type="button" class="btn-del" title="Delete pattern" @onclick="() => Delete(p.Id, p.Code)">×</button>
                             </div>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
+        </div>
         <div class="tbl-pagination" aria-label="Pattern table pagination">
             <label class="tbl-page-size">
                 Rows per page

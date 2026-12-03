@@ -6,7 +6,7 @@
 @inject IUserService UserService
 @inject AuthenticationStateProvider AuthState
 
-<div class="pp-page">
+<div class="pp-page account-page patternpro-dashboard">
     <div class="pcs-header">
         <div class="pcs-header-left">
             <div class="pcs-eyebrow">
@@ -73,7 +73,7 @@
                     <div class="acct-val">@(_user.LastLoginAt?.ToLocalTime().ToString("g") ?? "—")</div>
                 </div>
 
-                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">
+                <div class="acct-pw-actions-bar">
                     <button type="button" class="btn btn-outline btn-sm" @onclick="() => _showPw = !_showPw">
                         @(_showPw ? "Hide password form" : "Change password")
                     </button>
@@ -81,22 +81,27 @@
 
                 @if (_showPw)
                 {
-                    <div class="acct-pw">
-                        <div class="form-field">
-                            <label class="form-label">Current password</label>
-                            <input class="form-input" type="password" @bind="_currentPw" autocomplete="current-password" />
-                        </div>
-                        <div class="form-row-2">
+                    <div class="acct-pw acct-pw-card">
+                        <div class="acct-pw-title">Change password</div>
+                        <div class="pp-form-stack pp-form-stack--narrow">
                             <div class="form-field">
-                                <label class="form-label">New password</label>
-                                <input class="form-input" type="password" @bind="_newPw" autocomplete="new-password" />
+                                <label class="form-label" for="acct-current-pw">Current password</label>
+                                <input id="acct-current-pw" class="form-input" type="password" @bind="_currentPw" autocomplete="current-password" />
                             </div>
-                            <div class="form-field">
-                                <label class="form-label">Confirm new password</label>
-                                <input class="form-input" type="password" @bind="_confirmPw" autocomplete="new-password" />
+                            <div class="form-row-2">
+                                <div class="form-field">
+                                    <label class="form-label" for="acct-new-pw">New password</label>
+                                    <input id="acct-new-pw" class="form-input" type="password" @bind="_newPw" autocomplete="new-password" />
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="acct-confirm-pw">Confirm new password</label>
+                                    <input id="acct-confirm-pw" class="form-input" type="password" @bind="_confirmPw" autocomplete="new-password" />
+                                </div>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-gold btn-sm" @onclick="ChangePassword" disabled="@_busy">Update password</button>
+                        <div class="acct-pw-foot">
+                            <button type="button" class="btn btn-gold btn-sm" @onclick="ChangePassword" disabled="@_busy">Update password</button>
+                        </div>
                     </div>
                 }
             </div>

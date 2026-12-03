@@ -15,9 +15,14 @@
   const ctx = canvas.getContext('2d');
 
   function resize() {
-    canvas.width  = canvas.parentElement.clientWidth;
-    canvas.height = 420;
-    canvas.style.height = '420px';
+    const parent = canvas.parentElement;
+    const w = parent?.clientWidth ?? 800;
+    const h = Math.max(280, parent?.clientHeight ?? 420);
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.width = '100%';
+    canvas.style.height = `${h}px`;
+    canvas.style.display = 'block';
     draw();
   }
   resize();

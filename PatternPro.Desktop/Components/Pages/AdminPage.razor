@@ -7,7 +7,7 @@
 @inject DesktopToastService Toast
 @inject IJSRuntime JS
 
-<div class="pp-page">
+<div class="pp-page admin-page patternpro-dashboard">
     <div class="pcs-header">
         <div class="pcs-header-left">
             <div class="pcs-eyebrow">
@@ -144,39 +144,41 @@
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
                 </button>
             </div>
-            @if (!string.IsNullOrEmpty(_createError))
-            {
-                <div class="modal-error show">@_createError</div>
-            }
-            <div class="form-field">
-                <label class="form-label">Employee ID</label>
-                <input class="form-input" @bind="_new.EmployeeId" />
-            </div>
-            <div class="form-field">
-                <label class="form-label">Full name</label>
-                <input class="form-input" @bind="_new.DisplayName" />
-            </div>
-            <div class="form-field">
-                <label class="form-label">Username</label>
-                <input class="form-input" @bind="_new.UserName" />
-            </div>
-            <div class="form-field">
-                <label class="form-label">Role</label>
-                <select class="form-input" @bind="_new.Role">
-                    @foreach (var r in AppRoles.All)
-                    {
-                        <option value="@r">@AppRoles.Label(r)</option>
-                    }
-                </select>
-            </div>
-            <div class="form-row-2">
+            <div class="modal-body pp-form-stack">
+                @if (!string.IsNullOrEmpty(_createError))
+                {
+                    <div class="modal-error show">@_createError</div>
+                }
                 <div class="form-field">
-                    <label class="form-label">Password</label>
-                    <input class="form-input" type="password" @bind="_new.Password" />
+                    <label class="form-label" for="admin-new-emp-id">Employee ID</label>
+                    <input id="admin-new-emp-id" class="form-input" @bind="_new.EmployeeId" autocomplete="off" placeholder="e.g. EMP-1042" />
                 </div>
                 <div class="form-field">
-                    <label class="form-label">Confirm password</label>
-                    <input class="form-input" type="password" @bind="_new.ConfirmPassword" />
+                    <label class="form-label" for="admin-new-name">Full name</label>
+                    <input id="admin-new-name" class="form-input" @bind="_new.DisplayName" />
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="admin-new-user">Username</label>
+                    <input id="admin-new-user" class="form-input" @bind="_new.UserName" autocomplete="off" />
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="admin-new-role">Role</label>
+                    <select id="admin-new-role" class="form-input" @bind="_new.Role">
+                        @foreach (var r in AppRoles.All)
+                        {
+                            <option value="@r">@AppRoles.Label(r)</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-field">
+                        <label class="form-label" for="admin-new-pw">Password</label>
+                        <input id="admin-new-pw" class="form-input" type="password" @bind="_new.Password" autocomplete="new-password" />
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label" for="admin-new-pw2">Confirm password</label>
+                        <input id="admin-new-pw2" class="form-input" type="password" @bind="_new.ConfirmPassword" autocomplete="new-password" />
+                    </div>
                 </div>
             </div>
             <div class="modal-actions">
@@ -200,45 +202,47 @@
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
                 </button>
             </div>
-            @if (!string.IsNullOrEmpty(_editError))
-            {
-                <div class="modal-error show">@_editError</div>
-            }
-            <div class="form-field">
-                <label class="form-label">Employee ID</label>
-                <input class="form-input" @bind="_edit.EmployeeId" />
-            </div>
-            <div class="form-field">
-                <label class="form-label">Username</label>
-                <input class="form-input" value="@_edit.UserName" disabled />
-            </div>
-            <div class="form-field">
-                <label class="form-label">Full name</label>
-                <input class="form-input" @bind="_edit.DisplayName" />
-            </div>
-            <div class="form-field">
-                <label class="form-label">Role</label>
-                <select class="form-input" @bind="_edit.Role">
-                    @foreach (var r in AppRoles.All)
-                    {
-                        <option value="@r">@AppRoles.Label(r)</option>
-                    }
-                </select>
-            </div>
-            <div class="form-field">
-                <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;cursor:pointer">
-                    <input type="checkbox" @bind="_edit.IsActive" />
-                    Account active (can sign in)
-                </label>
-            </div>
-            <div class="form-row-2">
+            <div class="modal-body pp-form-stack">
+                @if (!string.IsNullOrEmpty(_editError))
+                {
+                    <div class="modal-error show">@_editError</div>
+                }
                 <div class="form-field">
-                    <label class="form-label">New password <span class="form-opt">(blank = keep)</span></label>
-                    <input class="form-input" type="password" @bind="_edit.Password" autocomplete="new-password" />
+                    <label class="form-label" for="admin-edit-emp-id">Employee ID</label>
+                    <input id="admin-edit-emp-id" class="form-input" @bind="_edit.EmployeeId" />
                 </div>
                 <div class="form-field">
-                    <label class="form-label">Confirm password</label>
-                    <input class="form-input" type="password" @bind="_edit.ConfirmPassword" autocomplete="new-password" />
+                    <label class="form-label" for="admin-edit-user">Username</label>
+                    <input id="admin-edit-user" class="form-input" value="@_edit.UserName" disabled />
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="admin-edit-name">Full name</label>
+                    <input id="admin-edit-name" class="form-input" @bind="_edit.DisplayName" />
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="admin-edit-role">Role</label>
+                    <select id="admin-edit-role" class="form-input" @bind="_edit.Role">
+                        @foreach (var r in AppRoles.All)
+                        {
+                            <option value="@r">@AppRoles.Label(r)</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field form-field--check">
+                    <label class="form-check-label" for="admin-edit-active">
+                        <input id="admin-edit-active" type="checkbox" @bind="_edit.IsActive" />
+                        Account active (can sign in)
+                    </label>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-field">
+                        <label class="form-label" for="admin-edit-pw">New password <span class="form-opt">(blank = keep)</span></label>
+                        <input id="admin-edit-pw" class="form-input" type="password" @bind="_edit.Password" autocomplete="new-password" />
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label" for="admin-edit-pw2">Confirm password</label>
+                        <input id="admin-edit-pw2" class="form-input" type="password" @bind="_edit.ConfirmPassword" autocomplete="new-password" />
+                    </div>
                 </div>
             </div>
             <div class="modal-actions">

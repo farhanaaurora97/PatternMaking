@@ -6,6 +6,7 @@ public class BlockGeneratorViewModel
     public string StyleLabel { get; set; } = "Skinny Fit";
     public string FitProfile { get; set; } = string.Empty;
     public Dictionary<string, decimal> EaseValues { get; set; } = new();
+    public Dictionary<string, decimal> DefaultEase { get; set; } = new();
     public IReadOnlyList<DraftingFormulaViewModel> Formulas { get; set; } = [];
 }
 

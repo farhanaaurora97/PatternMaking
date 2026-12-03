@@ -14,7 +14,13 @@ internal static class DesktopShellRefresh
         DesktopCanvasHost canvasHost,
         DesktopToastService toast)
     {
-        canvasHost.HideOverlayForNavigation();
+        var relative = navigation.ToBaseRelativePath(navigation.Uri);
+        var path = relative.Split('#', 2)[0];
+        var onCanvasSurface = path.StartsWith("module/canvas", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("module/nest", StringComparison.OrdinalIgnoreCase);
+        if (!onCanvasSurface)
+            canvasHost.HideOverlayForNavigation();
+
         dataRefresh.ReloadAllFromStore();
         toast.Show(
             "Refreshing",
@@ -22,8 +28,6 @@ internal static class DesktopShellRefresh
             DesktopToastType.Info,
             "↻");
 
-        var relative = navigation.ToBaseRelativePath(navigation.Uri);
-        var path = relative.Split('#', 2)[0];
         navigation.NavigateTo(string.IsNullOrWhiteSpace(path) ? "" : path, forceLoad: true);
     }
 }

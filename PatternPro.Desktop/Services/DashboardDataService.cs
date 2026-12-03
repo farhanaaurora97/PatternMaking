@@ -6,7 +6,7 @@ using PatternEntity = Pattern.Core.Model.Pattern;
 
 namespace PatternPro.Desktop.Services;
 
-public sealed class DashboardDataService(IPatternService patternService)
+public sealed class DashboardDataService(IPatternService patternService, ISampleService sampleService)
 {
     public DashboardViewModel Load(string style = "skinny")
     {
@@ -49,6 +49,11 @@ public sealed class DashboardDataService(IPatternService patternService)
             OverdueCount = overdue,
             BulkReadyCount = bulkReady,
             BulkLifecycleNudges = bulkNudges,
+            OpenSampleCount = sampleService.CountOpen(),
+            FactorySampleQueueCount = sampleService.CountFactoryQueue(),
+            ReviewSampleQueueCount = sampleService.CountReviewQueue(),
+            SampleOverdueCount = sampleService.CountOverdueOpen(),
+            SampleDueSoonCount = sampleService.CountDueSoonOpen(),
             StyleProgress = BuildStyleProgress(list),
             CategoryTabs = ["All", .. patternVms.Select(p => p.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.OrdinalIgnoreCase)],
             RecentActivity = BuildRecentActivity(list),

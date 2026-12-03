@@ -4,12 +4,14 @@
 @using Pattern.Web.Model
 @using PatternPro.Desktop.Mapping
 @using PatternPro.Desktop.Services
+@using PatternPro.Core.IServices
 @inject IPatternService PatternService
+@inject ISampleService SampleService
 @inject ISizeChartService SizeChartService
 @inject DesktopToastService Toast
 @inject IJSRuntime JS
 
-<div class="ss-page">
+<div class="ss-page style-sheet-page patternpro-dashboard">
     <div class="cv-toolbar">
         <div>
             <div class="page-title" style="font-size:1.35rem">Style Sheet</div>
@@ -27,25 +29,30 @@
     }
 
     <div class="tbl-wrap tbl-wrap--primary">
-        <div class="tbl-header">
-            <span class="tbl-label">All styles</span>
-            <div class="tbl-search">
-                <input type="search" placeholder="Search code, name, season…" @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
+        <div class="tbl-header tbl-header--ss">
+            <div class="tbl-header__row">
+                <span class="tbl-label">All styles</span>
+                <div class="tbl-search">
+                    <input type="search" placeholder="Search code, name, season…" @bind="_search" @bind:event="oninput" @bind:after="ResetPage" />
+                </div>
+                <span class="tbl-count">@TableRangeLabel</span>
             </div>
-            <span class="tbl-count">@TableRangeLabel</span>
-            <div class="cat-tabs ss-lifecycle-tabs">
-                @foreach (var tab in LifecycleTabs)
-                {
-                    <button type="button"
-                            class="cat-tab @(_lifecycleTab == tab ? "active" : "") @LifecycleTabClass(tab)"
-                            @onclick="() => SelectLifecycleTab(tab)">
-                        @if (tab != "All")
-                        {
-                            <span class="cat-tab__dot" aria-hidden="true"></span>
-                        }
-                        @tab
-                    </button>
-                }
+            <div class="tbl-header__filters ss-lifecycle-toolbar">
+                <span class="tbl-filter-label">Lifecycle</span>
+                <div class="cat-tabs ss-lifecycle-tabs">
+                    @foreach (var tab in LifecycleTabs)
+                    {
+                        <button type="button"
+                                class="cat-tab @(_lifecycleTab == tab ? "active" : "") @LifecycleTabClass(tab)"
+                                @onclick="() => SelectLifecycleTab(tab)">
+                            @if (tab != "All")
+                            {
+                                <span class="cat-tab__dot" aria-hidden="true"></span>
+                            }
+                            @tab
+                        </button>
+                    }
+                </div>
             </div>
         </div>
         <table>
@@ -93,10 +100,15 @@
                         </td>
                         <td><span class="tag st-tag">@p.StatusLabel</span></td>
                         <td class="td-mono">@p.DueDateLabel</td>
-                        <td>
-                            <NavLink class="btn btn-outline btn-sm" href="@($"module/size-chart/{p.Id}")">Chart</NavLink>
-                            <NavLink class="btn btn-outline btn-sm" href="@($"module/pieces?patternId={p.Id}&style={p.StyleKey}")">Pieces</NavLink>
-                            <button type="button" class="pp-btn-delete" style="margin-left:4px" @onclick="() => DeleteStyleAsync(p.Id, p.Code)">Delete</button>
+                        <td class="ss-actions-cell">
+                            <div class="ss-row-actions">
+                                <NavLink class="btn btn-outline btn-sm" href="@($"module/samples?patternId={p.Id}")">
+                                    Samples@SampleCountLabel(p.Id)
+                                </NavLink>
+                                <NavLink class="btn btn-outline btn-sm" href="@($"module/size-chart/{p.Id}")">Chart</NavLink>
+                                <NavLink class="btn btn-outline btn-sm" href="@($"module/pieces?patternId={p.Id}&style={p.StyleKey}")">Pieces</NavLink>
+                                <button type="button" class="pp-btn-delete" @onclick="() => DeleteStyleAsync(p.Id, p.Code)">Delete</button>
+                            </div>
                         </td>
                     </tr>
                 }
@@ -244,6 +256,7 @@
 
 @code {
     private List<PatternViewModel> _rows = [];
+    private IReadOnlyDictionary<int, int> _sampleOpenCounts = new Dictionary<int, int>();
     private ElementReference _createDialog;
     private ElementReference _customFitInput;
     private ElementReference _customCategoryInput;
@@ -337,8 +350,12 @@
     private void Reload()
     {
         _rows = PatternService.GetAll().Select(p => p.ToViewModel()).ToList();
+        _sampleOpenCounts = SampleService.CountOpenByPattern();
         _message = null;
     }
+
+    private string SampleCountLabel(int patternId) =>
+        _sampleOpenCounts.TryGetValue(patternId, out var n) && n > 0 ? $" ({n})" : "";
 
     private IEnumerable<PatternViewModel> Filtered
     {

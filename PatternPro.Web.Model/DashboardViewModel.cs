@@ -61,6 +61,13 @@ public class DashboardViewModel
     /// <summary>Factory-ready patterns not yet on Bulk lifecycle.</summary>
     public int BulkReadyCount { get; set; }
 
+    public int OpenSampleCount { get; set; }
+    public int FactorySampleQueueCount { get; set; }
+
+    public int ReviewSampleQueueCount { get; set; }
+    public int SampleOverdueCount { get; set; }
+    public int SampleDueSoonCount { get; set; }
+
     /// <summary>Factory-ready styles that can move to Bulk lifecycle (Style Sheet).</summary>
     public IReadOnlyList<PlmNudgeItem> BulkLifecycleNudges { get; set; } = [];
 

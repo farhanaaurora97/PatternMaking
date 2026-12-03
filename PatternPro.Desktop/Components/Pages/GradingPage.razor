@@ -77,7 +77,7 @@
                         {
                             var col = i;
                             var isBase = col == _baseIndex;
-                            <th class="gr-col-size @(isBase ? "gr-col-base sch-m" : "")">
+                            <th class="gr-col-size @(isBase ? "gr-col-base" : "")">
                                 <div class="gr-col-head">
                                     <span>@_columns[col]@if (isBase) { <span class="gr-base-tag">Base</span> }</span>
                                     @if (!isBase)
@@ -101,7 +101,7 @@
                                 var col = i;
                                 if (col == row.BaseIndex)
                                 {
-                                    <td class="gr-cell-base sch-m">0</td>
+                                    <td class="gr-cell-base">0</td>
                                 }
                                 else
                                 {

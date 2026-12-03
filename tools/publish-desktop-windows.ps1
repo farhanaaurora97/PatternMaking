@@ -151,8 +151,6 @@ function Write-TeamAppSettings {
         }
     }
     $json = $settings | ConvertTo-Json -Depth 5
-    Set-Content -Path (Join-Path $Dir "appsettings.json") -Value $json -Encoding UTF8
-    Set-Content -Path (Join-Path $Dir "appsettings.Team.json") -Value $json -Encoding UTF8
 
     foreach ($file in @("appsettings.Development.json", "appsettings.Development.example.json",
             "appsettings.Team.example.json", "Setup-Team-Database.ps1")) {
@@ -160,10 +158,14 @@ function Write-TeamAppSettings {
         if (Test-Path $path) { Remove-Item -Force $path }
     }
 
-    # Never ship dev-style appsettings.json from build output (may contain local secrets).
-    $rootAppsettings = Join-Path $Dir "appsettings.json"
-    if (Test-Path $rootAppsettings) { Remove-Item -Force $rootAppsettings }
-    Set-Content -Path $rootAppsettings -Value $json -Encoding UTF8
+    # Remove publish output defaults (localhost / dev secrets) before writing team config.
+    foreach ($name in @("appsettings.json", "appsettings.Team.json")) {
+        $path = Join-Path $Dir $name
+        if (Test-Path $path) { Remove-Item -Force $path }
+    }
+
+    Set-Content -Path (Join-Path $Dir "appsettings.json") -Value $json -Encoding UTF8
+    Set-Content -Path (Join-Path $Dir "appsettings.Team.json") -Value $json -Encoding UTF8
 }
 
 if ($isTeamPackage) {

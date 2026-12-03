@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Pattern.Core.Model;
 using PatternEntity = Pattern.Core.Model.Pattern;
 
 namespace PatternPro.DataAccess.Persistence;
@@ -28,6 +29,9 @@ public class PatternProDbContext : DbContext
 
     public DbSet<EaseOverrideEntity> EaseOverrides => Set<EaseOverrideEntity>();
     public DbSet<AppUserEntity> AppUsers => Set<AppUserEntity>();
+    public DbSet<SampleRequest> SampleRequests => Set<SampleRequest>();
+    public DbSet<SampleRequestAuditEntry> SampleRequestAudits => Set<SampleRequestAuditEntry>();
+    public DbSet<SampleAttachment> SampleAttachments => Set<SampleAttachment>();
 
     public PatternProDbContext(DbContextOptions<PatternProDbContext> options)
         : base(options)
@@ -209,6 +213,50 @@ public class PatternProDbContext : DbContext
             entity.Property(e => e.PasswordHash).HasMaxLength(512);
             entity.HasIndex(e => e.UserName).IsUnique();
             entity.HasIndex(e => e.EmployeeId).IsUnique();
+        });
+
+        modelBuilder.Entity<SampleRequest>(entity =>
+        {
+            entity.ToTable("sample_requests", SchemaName);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            entity.Property(e => e.RequestType).HasMaxLength(32);
+            entity.Property(e => e.Status).HasMaxLength(64);
+            entity.Property(e => e.Size).HasMaxLength(16);
+            entity.Property(e => e.Color).HasMaxLength(64);
+            entity.Property(e => e.RequestedBy).HasMaxLength(256);
+            entity.Property(e => e.AssignedTo).HasMaxLength(256);
+            entity.Property(e => e.FitNotes).HasMaxLength(4000);
+            entity.Property(e => e.FitReviewedBy).HasMaxLength(256);
+            entity.HasIndex(e => e.PatternId);
+            entity.HasIndex(e => e.Status);
+        });
+
+        modelBuilder.Entity<SampleRequestAuditEntry>(entity =>
+        {
+            entity.ToTable("sample_request_audit", SchemaName);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            entity.Property(e => e.EventKind).HasMaxLength(32);
+            entity.Property(e => e.Actor).HasMaxLength(256);
+            entity.Property(e => e.FromStatus).HasMaxLength(64);
+            entity.Property(e => e.ToStatus).HasMaxLength(64);
+            entity.Property(e => e.Detail).HasMaxLength(2000);
+            entity.HasIndex(e => e.SampleRequestId);
+            entity.HasIndex(e => e.OccurredAtUtc);
+        });
+
+        modelBuilder.Entity<SampleAttachment>(entity =>
+        {
+            entity.ToTable("sample_attachments", SchemaName);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            entity.Property(e => e.FileName).HasMaxLength(256);
+            entity.Property(e => e.ContentType).HasMaxLength(128);
+            entity.Property(e => e.StoredPath).HasMaxLength(512);
+            entity.Property(e => e.UploadedBy).HasMaxLength(256);
+            entity.Property(e => e.Caption).HasMaxLength(512);
+            entity.HasIndex(e => e.SampleRequestId);
         });
     }
 }

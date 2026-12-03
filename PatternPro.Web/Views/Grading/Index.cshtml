@@ -74,7 +74,7 @@
             {
               var col = Model.ColumnLabels[i];
               var isBase = i == Model.BaseIndex;
-              <th class="gr-col-size @(isBase ? "sch-m gr-col-base" : null)">
+              <th class="gr-col-size @(isBase ? "gr-col-base" : null)">
                 <div class="gr-col-head">
                   <span>@col@if (isBase) { <span class="gr-base-tag">Base</span> }</span>
                   @if (!isBase)
@@ -96,7 +96,7 @@
               {
                 if (i == row.BaseIndex)
                 {
-                  <td class="gr-cell-base sch-m">0</td>
+                  <td class="gr-cell-base">0</td>
                 }
                 else
                 {

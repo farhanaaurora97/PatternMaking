@@ -139,7 +139,7 @@ $uiMarkers = @(
     @{ Name = "add size button";    Pattern = "btn-add-col" },
     @{ Name = "add row button";     Pattern = "btn-add-row" },
     @{ Name = "export link";        Pattern = "ExportCsv" },
-    @{ Name = "M base column";      Pattern = "sch-m" },
+    @{ Name = "M base column";      Pattern = "gr-col-base" },
     @{ Name = "editable deltas";    Pattern = "gr-delta-input" },
     @{ Name = "delete row btn";     Pattern = 'data-action="delete-row"' },
     @{ Name = "delete column btn";  Pattern = 'data-action="delete-column"' },

@@ -39,11 +39,24 @@ public static class DependencyInjection
         services.AddSingleton<IGradingRepository, GradingRepository>();
         services.AddSingleton<IEaseOverridesRepository, EaseOverridesRepository>();
         services.AddSingleton<IMeasurementProfileRepository, MeasurementProfileRepository>();
+        services.AddSingleton<ISampleAttachmentStore>(_ => new SampleAttachmentFileStore(appDataDirectory));
 
         if (!string.IsNullOrWhiteSpace(pgConn))
+        {
             services.AddSingleton<IUserRepository, PostgresUserRepository>();
+            services.AddSingleton<ISampleRepository, PostgresSampleRepository>();
+            services.AddSingleton<ISampleAuditRepository, PostgresSampleAuditRepository>();
+            services.AddSingleton<ISampleAttachmentRepository, PostgresSampleAttachmentRepository>();
+            services.AddSingleton<IAppSettingRepository, PostgresAppSettingRepository>();
+        }
         else
+        {
             services.AddSingleton<IUserRepository>(_ => new JsonUserRepository(appDataDirectory));
+            services.AddSingleton<ISampleRepository>(_ => new JsonSampleRepository(appDataDirectory));
+            services.AddSingleton<ISampleAuditRepository>(_ => new JsonSampleAuditRepository(appDataDirectory));
+            services.AddSingleton<ISampleAttachmentRepository, JsonSampleAttachmentRepository>(_ => new JsonSampleAttachmentRepository(appDataDirectory));
+            services.AddSingleton<IAppSettingRepository>(_ => new JsonAppSettingRepository(appDataDirectory));
+        }
 
         return services;
     }

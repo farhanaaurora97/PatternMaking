@@ -11,6 +11,10 @@ public static class AuthSetup
 {
     public const string CanEditPolicy = "CanEdit";
     public const string CanExportFactoryPolicy = "CanExportFactory";
+    public const string CanSampleCreatePolicy = "CanSampleCreate";
+    public const string CanSampleFactoryPolicy = "CanSampleFactory";
+    public const string CanSampleReviewPolicy = "CanSampleReview";
+    public const string CanSampleAdminPolicy = "CanSampleAdmin";
 
     private static readonly HashSet<string> WeakSeedPasswords = new(StringComparer.Ordinal)
     {
@@ -44,6 +48,14 @@ public static class AuthSetup
                 p.RequireRole(AppRoles.Admin, AppRoles.Designer));
             options.AddPolicy(CanExportFactoryPolicy, p =>
                 p.RequireRole(AppRoles.Admin, AppRoles.Designer));
+            options.AddPolicy(CanSampleCreatePolicy, p =>
+                p.RequireRole(AppRoles.Admin, AppRoles.Designer, AppRoles.Reviewer));
+            options.AddPolicy(CanSampleFactoryPolicy, p =>
+                p.RequireRole(AppRoles.Admin, AppRoles.Designer, AppRoles.SampleRoom));
+            options.AddPolicy(CanSampleReviewPolicy, p =>
+                p.RequireRole(AppRoles.Admin, AppRoles.Designer, AppRoles.Reviewer));
+            options.AddPolicy(CanSampleAdminPolicy, p =>
+                p.RequireRole(AppRoles.Admin));
         });
 
         services.AddScoped<ViewerReadOnlyFilter>();

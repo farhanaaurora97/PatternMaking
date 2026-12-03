@@ -14,7 +14,7 @@
 
     <div class="main">
         <AppTopBar />
-        <div class="content @(_canvasMode ? "content--canvas" : "")">
+        <div class="content @ContentClass">
             @Body
         </div>
     </div>
@@ -24,11 +24,15 @@
 
 @code {
     private bool _canvasMode;
+    private bool _flushContent;
+
+    private string ContentClass =>
+        _canvasMode ? "content--canvas" : _flushContent ? "content--flush" : "";
 
     protected override void OnInitialized()
     {
         Navigation.LocationChanged += OnLocationChanged;
-        _canvasMode = DesktopShellNavigation.IsCanvasRoute(Navigation);
+        UpdateContentMode();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -53,9 +57,7 @@
             CanvasHost.HideOverlayForNavigation();
         }
 
-        var canvasMode = DesktopShellNavigation.IsCanvasRoute(Navigation);
-        var layoutChanged = canvasMode != _canvasMode;
-        _canvasMode = canvasMode;
+        var layoutChanged = UpdateContentMode();
         _ = InvokeAsync(async () =>
         {
             if (layoutChanged)
@@ -69,6 +71,16 @@
                 // WebView not ready.
             }
         });
+    }
+
+    private bool UpdateContentMode()
+    {
+        var canvasMode = DesktopShellNavigation.IsCanvasRoute(Navigation);
+        var flushContent = DesktopShellNavigation.IsFlushContentRoute(Navigation);
+        var changed = canvasMode != _canvasMode || flushContent != _flushContent;
+        _canvasMode = canvasMode;
+        _flushContent = flushContent;
+        return changed;
     }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;

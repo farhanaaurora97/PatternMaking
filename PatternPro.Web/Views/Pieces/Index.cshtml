@@ -308,7 +308,7 @@
           var col = !string.IsNullOrEmpty(piece.Color) ? piece.Color : PieceColor(piece.Name);
           var cutNum = piece.CutInstruction.Replace("cut ", "").Replace("Cut ", "").Trim();
           int cutInt = int.TryParse(cutNum, out var n) ? n : 2;
-          <tr class="pcs-cut-row">
+          <tr>
             <td class="pcs-cut-num-label"><span class="pcs-cut-dot" style="background:@col"></span>#@(piece.Index + 1)</td>
             <td class="pcs-cut-name">@piece.Name</td>
             <td class="pcs-cut-group">@PieceGroup(piece.Name)</td>

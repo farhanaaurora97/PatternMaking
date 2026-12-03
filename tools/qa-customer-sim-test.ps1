@@ -48,10 +48,11 @@ Write-Host "Extracting ZIP to clean folder (not repo):" -ForegroundColor Cyan
 Write-Host "  $ExtractRoot"
 Expand-Archive -Path $zipPath -DestinationPath $ExtractRoot -Force
 
-$appDir = Get-ChildItem -Path $ExtractRoot -Directory | Select-Object -First 1
-if (-not $appDir) { throw "ZIP extract produced no folder under $ExtractRoot" }
-$exe = Join-Path $appDir.FullName "PatternPro.Desktop.exe"
-if (-not (Test-Path $exe)) { throw "Missing exe in $($appDir.FullName)" }
+$exeItem = Get-ChildItem -Path $ExtractRoot -Filter "PatternPro.Desktop.exe" -Recurse -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if (-not $exeItem) { throw "Missing PatternPro.Desktop.exe under $ExtractRoot" }
+$exe = $exeItem.FullName
+$appDir = $exeItem.Directory
 
 $script:FailCount = 0
 function Check([string]$Name, [bool]$Ok, [string]$Detail = "") {

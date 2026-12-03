@@ -65,6 +65,11 @@
         Style Sheet
       </a>
 
+      <a class="@Nav("Sample")" asp-controller="Sample" asp-action="Index">
+        <svg viewBox="0 0 15 15" fill="none"><rect x="2" y="3" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5 6h5M5 8.5h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+        Samples
+      </a>
+
       <a class="@Nav("SizeChart")" asp-controller="SizeChart" asp-action="Index">
         <svg viewBox="0 0 15 15" fill="none"><rect x="1" y="3" width="13" height="1.5" rx=".75" fill="currentColor" opacity=".7"/><rect x="1" y="7" width="13" height="1.5" rx=".75" fill="currentColor" opacity=".7"/><rect x="1" y="11" width="13" height="1.5" rx=".75" fill="currentColor" opacity=".7"/><rect x="4.5" y="1" width="1.5" height="13" rx=".75" fill="currentColor" opacity=".4"/></svg>
         Size Chart
@@ -143,11 +148,12 @@
   <div class="main">
 
     <!-- Top bar -->
-    <div class="topbar">
-      <div class="tb-breadcrumb">
+    <div class="topbar topbar--shell">
+      <div class="tb-leading">
+      <div class="tb-breadcrumb" title="@layout.PageTitle">
         <span>PatternPro</span><span class="tb-sep">›</span>
         <span>Patterns</span><span class="tb-sep">›</span>
-        <span>@layout.PageTitle</span>
+        <span class="tb-breadcrumb__page">@layout.PageTitle</span>
       </div>
       <div class="tb-clock" id="tb-clock">00:00:00</div>
 
@@ -166,24 +172,37 @@
           </div>
         </div>
       </div>
-
-      <div class="style-switcher @(lockStyleSwitcher ? "style-switcher--locked" : "")"
-           id="style-switcher"
-           data-current="@style"
-           @(lockStyleSwitcher ? "data-lock=\"1\" title=\"Fit is fixed to this pattern — pick another row on Dashboard to export a different fit.\"" : "")>
-        @foreach (var (key, label) in new[] { ("skinny","Skinny"),("slim","Slim"),("straight","Straight"),("bootcut","Bootcut"),("wideLeg","Wide Leg") })
-        {
-          <button type="button"
-                  class="style-pill @(style == key ? "active" : "")"
-                  data-style="@key"
-                  @(lockStyleSwitcher && style != key ? "disabled aria-disabled=\"true\"" : "")>@label</button>
-        }
       </div>
 
-      <div class="tb-actions">
-        <button class="btn btn-outline btn-sm" id="btn-import">↑ Import</button>
-        <button class="btn btn-outline btn-sm" id="btn-library">⊞ Library</button>
-        <button class="btn btn-gold btn-sm"    id="btn-new-pattern">＋ New Pattern</button>
+      <div class="tb-fit-bar">
+        <span class="tb-fit-label">Fit</span>
+        <div class="style-switcher style-switcher--track @(lockStyleSwitcher ? "style-switcher--locked" : "")"
+             id="style-switcher"
+             data-current="@style"
+             @(lockStyleSwitcher ? "data-lock=\"1\" title=\"Fit is fixed to this pattern — pick another row on Dashboard to export a different fit.\"" : "title=\"Switch fit for this session\"")>
+          @foreach (var (key, label, shortLabel) in new[] { ("skinny","Skinny","Skinny"),("slim","Slim","Slim"),("straight","Straight","Straight"),("bootcut","Bootcut","Bootcut"),("wideLeg","Wide Leg","Wide") })
+          {
+            <button type="button"
+                    class="style-pill @(style == key ? "active" : "")"
+                    data-style="@key"
+                    title="@label"
+                    @(lockStyleSwitcher && style != key ? "disabled aria-disabled=\"true\"" : "")>@shortLabel</button>
+          }
+        </div>
+      </div>
+
+      <div class="tb-trailing">
+        <div class="tb-action-group" aria-label="Data tools">
+          <button class="btn btn-outline btn-sm tb-tool-btn" type="button" id="btn-import" title="Open canvas import" aria-label="Import">
+            <span class="tb-tool-label tb-tool-label--long">Import</span>
+            <span class="tb-tool-label tb-tool-label--short" aria-hidden="true">↑</span>
+          </button>
+        </div>
+        <span class="tb-action-sep" aria-hidden="true"></span>
+        <div class="tb-action-group" aria-label="Workspace">
+          <button class="btn btn-outline btn-sm tb-tool-btn" type="button" id="btn-library" title="Pattern library">Library</button>
+          <button class="btn btn-gold btn-sm tb-primary-btn" type="button" id="btn-new-pattern">+ New pattern</button>
+        </div>
       </div>
     </div>
 

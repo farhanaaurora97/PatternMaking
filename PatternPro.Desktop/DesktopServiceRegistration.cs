@@ -25,6 +25,7 @@ internal static class DesktopServiceRegistration
         builder.Services.AddSingleton<ISeamValidationService, SeamValidationService>();
         builder.Services.AddSingleton<IProductionCertificationService, ProductionCertificationService>();
         builder.Services.AddSingleton<IUserService, UserService>();
+        builder.Services.AddSingleton<ISampleService, SampleService>();
         builder.Services.AddSingleton<DesktopCanvasHost>();
         builder.Services.AddSingleton<DashboardDataService>();
         builder.Services.AddSingleton<DesktopToastService>();
@@ -40,6 +41,10 @@ internal static class DesktopServiceRegistration
         {
             options.AddPolicy("CanEdit", p => p.RequireRole(AppRoles.Admin, AppRoles.Designer));
             options.AddPolicy("CanExportFactory", p => p.RequireRole(AppRoles.Admin, AppRoles.Designer));
+            options.AddPolicy("CanSampleCreate", p => p.RequireRole(AppRoles.Admin, AppRoles.Designer, AppRoles.Reviewer));
+            options.AddPolicy("CanSampleFactory", p => p.RequireRole(AppRoles.Admin, AppRoles.Designer, AppRoles.SampleRoom));
+            options.AddPolicy("CanSampleReview", p => p.RequireRole(AppRoles.Admin, AppRoles.Designer, AppRoles.Reviewer));
+            options.AddPolicy("CanSampleAdmin", p => p.RequireRole(AppRoles.Admin));
         });
 
         return builder;

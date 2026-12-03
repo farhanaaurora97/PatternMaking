@@ -1,0 +1,305 @@
+@page "/module/samples/approved"
+@attribute [Authorize]
+@using Pattern.Core.Model
+@using PatternPro.Core.IServices
+@using PatternPro.Desktop.Helpers
+@using PatternPro.Desktop.Services
+@inject ISampleService SampleService
+@inject IPatternService PatternService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<div class="patternpro-dashboard patternpro-dashboard--clean sample-mgmt-page sample-mgmt-page--full sample-approved-page">
+    <header class="dash-header dash-header--clean">
+        <div class="dash-header__row">
+            <div class="dash-header__main">
+                <div class="dash-eyebrow"><span class="dash-eyebrow__rule"></span> Sampling</div>
+                <h1 class="dash-title" style="margin:0">Approved samples</h1>
+                <p class="dash-sub" style="margin:6px 0 0">
+                    Sign-off registry — filter by type, style, or approval date
+                </p>
+            </div>
+            <div class="dash-header__actions">
+                <NavLink class="btn-dash btn-dash--ghost" href="module/samples">Sample pipeline</NavLink>
+                <NavLink class="btn-dash btn-dash--ghost" href="module/style-sheet">Style Sheet</NavLink>
+            </div>
+        </div>
+        <div class="dash-kpi-strip dash-kpi-strip--grid" aria-label="Approved totals">
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@_approvedTotal</div>
+                <div class="dash-kpi__label">Approved</div>
+                <div class="dash-kpi__meta">All time</div>
+            </div>
+            <div class="dash-kpi__div" aria-hidden="true"></div>
+            <div class="dash-kpi stat-card">
+                <div class="dash-kpi__val">@FilteredRows.Count</div>
+                <div class="dash-kpi__label">Showing</div>
+                <div class="dash-kpi__meta">Current filters</div>
+            </div>
+        </div>
+    </header>
+
+  @if (_scopePatternId is int scopePid && _patternMap.TryGetValue(scopePid, out var scopePat))
+    {
+        <div class="plm-alerts plm-alerts--compact" role="status">
+            <div class="plm-alert">
+                <strong>@scopePat.Code</strong>
+                <span>Approved samples for this style</span>
+            </div>
+            <NavLink class="plm-alert plm-alert--link" href="module/samples/approved">All styles</NavLink>
+        </div>
+    }
+
+    <div class="stat-card sample-mgmt-queue">
+        <div class="tbl-header tbl-header--clean">
+            <div class="tbl-header__row">
+                <span class="tbl-label">Approved registry</span>
+                <span class="tbl-range">@FilteredRows.Count @(FilteredRows.Count == 1 ? "sample" : "samples")</span>
+            </div>
+            <div class="tbl-header__filters cat-tabs--scroll sample-approved-filters">
+                <span class="sample-filter-label">Type</span>
+                @foreach (var tab in _typeTabs)
+                {
+                    <button type="button" class="cat-tab @(_typeFilter == tab.Key ? "active" : null)"
+                            @onclick="() => SelectTypeFilter(tab.Key)">@tab.Label</button>
+                }
+                <span class="sample-filter-label">Approved</span>
+                @foreach (var tab in _periodTabs)
+                {
+                    <button type="button" class="cat-tab @(_periodFilter == tab.Key ? "active" : null)"
+                            @onclick="() => SelectPeriodFilter(tab.Key)">@tab.Label</button>
+                }
+                <label class="tbl-search">
+                    <input type="search" placeholder="Search style, reviewer, notes…"
+                           @bind="_search" @bind:event="oninput" aria-label="Search approved samples" />
+                </label>
+                <select class="status-select" @bind="_styleFilter" aria-label="Style">
+                    <option value="0">All styles</option>
+                    @foreach (var p in _patterns.OrderBy(x => x.Code))
+                    {
+                        <option value="@p.Id">@p.Code — @p.Name</option>
+                    }
+                </select>
+                <select class="status-select" @bind="_sort" aria-label="Sort">
+                    <option value="approved-desc">Sort: approved (newest)</option>
+                    <option value="style">Sort: style</option>
+                    <option value="type">Sort: type</option>
+                    <option value="requested-desc">Sort: requested</option>
+                </select>
+                @if (HasActiveFilters)
+                {
+                    <button type="button" class="btn btn-outline btn-sm" @onclick="ClearFilters">Clear filters</button>
+                }
+            </div>
+        </div>
+        <div class="tbl-scroll">
+            @if (_loading)
+            {
+                <p class="sample-empty-msg">Loading…</p>
+            }
+            else if (FilteredRows.Count == 0)
+            {
+                <p class="sample-empty-msg">@EmptyMessage</p>
+            }
+            else
+            {
+                <table class="dash-table sample-mgmt-table">
+                    <thead>
+                        <tr>
+                            <th>Style</th>
+                            <th>Type</th>
+                            <th>Size</th>
+                            <th>Approved</th>
+                            <th>By</th>
+                            <th>Requested</th>
+                            <th>Assignee</th>
+                            <th>Fit</th>
+                            <th>Notes</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in FilteredRows)
+                        {
+                            var pat = _patternMap.GetValueOrDefault(row.PatternId);
+                            var approvedAt = row.FitReviewedAt ?? row.RequestedAt;
+                            <tr class="sample-row--approved">
+                                <td class="td-mono td-bold">
+                                    @(pat?.Code ?? "—")
+                                    <span class="sample-row-meta">@(pat?.Revision)</span>
+                                </td>
+                                <td>@row.RequestType</td>
+                                <td>@row.Size@(!string.IsNullOrWhiteSpace(row.Color) ? $" / {row.Color}" : "")</td>
+                                <td class="td-mono">@approvedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                                <td class="sample-row-meta">@(string.IsNullOrWhiteSpace(row.FitReviewedBy) ? "—" : row.FitReviewedBy)</td>
+                                <td class="sample-row-meta">@row.RequestedAt.ToLocalTime().ToString("d")</td>
+                                <td>@(string.IsNullOrWhiteSpace(row.AssignedTo) ? "—" : row.AssignedTo)</td>
+                                <td>
+                                    @if (row.FitApproved == true)
+                                    {
+                                        <span class="badge-done badge-done--sm">Pass</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="sample-fit-empty">—</span>
+                                    }
+                                </td>
+                                <td class="sample-note-preview" title="@row.FitNotes">@NotePreview(row.FitNotes)</td>
+                                <td class="td-actions">
+                                    @if (pat is not null)
+                                    {
+                                        <NavLink class="btn btn-outline btn-sm" href="@($"module/canvas?patternId={pat.Id}")">Canvas</NavLink>
+                                        <NavLink class="btn btn-outline btn-sm" href="@($"module/samples?patternId={pat.Id}")">Pipeline</NavLink>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string PeriodAll = "all";
+    private const string PeriodWeek = "week";
+    private const string PeriodMonth = "month";
+
+    private static readonly (string Key, string Label)[] _typeTabs =
+    [
+        ("", "All types"),
+        (SampleType.Proto, SampleType.Proto),
+        (SampleType.Fit, SampleType.Fit),
+        (SampleType.Sms, SampleType.Sms),
+        (SampleType.Top, SampleType.Top),
+    ];
+
+    private static readonly (string Key, string Label)[] _periodTabs =
+    [
+        (PeriodAll, "All time"),
+        (PeriodWeek, "This week"),
+        (PeriodMonth, "This month"),
+    ];
+
+    private List<SampleRequest> _rows = [];
+    private List<global::Pattern.Core.Model.Pattern> _patterns = [];
+    private Dictionary<int, global::Pattern.Core.Model.Pattern> _patternMap = new();
+    private bool _loading = true;
+    private int? _scopePatternId;
+    private string _search = "";
+    private string _typeFilter = "";
+    private string _periodFilter = PeriodAll;
+    private int _styleFilter;
+    private string _sort = "approved-desc";
+
+    private int _approvedTotal;
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(_search)
+        || !string.IsNullOrWhiteSpace(_typeFilter)
+        || _periodFilter != PeriodAll
+        || _styleFilter > 0
+        || _sort != "approved-desc";
+
+    private string EmptyMessage =>
+        _approvedTotal == 0
+            ? "No approved samples yet. Complete review and approve from the active pipeline."
+            : "No approved samples match your filters.";
+
+    private List<SampleRequest> FilteredRows
+    {
+        get
+        {
+            IEnumerable<SampleRequest> q = _rows;
+            if (_styleFilter > 0)
+                q = q.Where(r => r.PatternId == _styleFilter);
+            if (!string.IsNullOrWhiteSpace(_typeFilter))
+                q = q.Where(r => r.RequestType == _typeFilter);
+            if (_periodFilter != PeriodAll)
+            {
+                var today = DateTime.Today;
+                var start = _periodFilter == PeriodWeek
+                    ? StartOfWeekMonday(today)
+                    : new DateTime(today.Year, today.Month, 1);
+                q = q.Where(r =>
+                {
+                    var at = (r.FitReviewedAt ?? r.RequestedAt).ToLocalTime().Date;
+                    return at >= start && at <= today;
+                });
+            }
+            if (!string.IsNullOrWhiteSpace(_search))
+            {
+                var term = _search.Trim();
+                q = q.Where(r =>
+                {
+                    _patternMap.TryGetValue(r.PatternId, out var p);
+                    var code = p?.Code ?? "";
+                    return code.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.AssignedTo.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.FitReviewedBy.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.FitNotes.Contains(term, StringComparison.OrdinalIgnoreCase)
+                        || r.RequestedBy.Contains(term, StringComparison.OrdinalIgnoreCase);
+                });
+            }
+
+            var list = q.ToList();
+            return _sort switch
+            {
+                "style" => list.OrderBy(r => _patternMap.GetValueOrDefault(r.PatternId)?.Code ?? "", StringComparer.OrdinalIgnoreCase).ToList(),
+                "type" => list.OrderBy(r => r.RequestType).ThenByDescending(r => r.FitReviewedAt ?? r.RequestedAt).ToList(),
+                "requested-desc" => list.OrderByDescending(r => r.RequestedAt).ToList(),
+                _ => list.OrderByDescending(r => r.FitReviewedAt ?? r.RequestedAt).ToList(),
+            };
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        Reload();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => Reload();
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private void Reload()
+    {
+        _loading = true;
+        _scopePatternId = DesktopShellNavigation.PatternIdFromUri(Navigation);
+        _patterns = PatternService.GetAll().ToList();
+        _patternMap = _patterns.ToDictionary(p => p.Id);
+        var all = SampleService.GetAll();
+        _rows = all.Where(r => SampleStatus.Normalize(r.Status) == SampleStatus.Approved).ToList();
+        _approvedTotal = _rows.Count;
+        if (_scopePatternId is int pid && pid > 0)
+            _styleFilter = pid;
+        _loading = false;
+    }
+
+    private void SelectTypeFilter(string key) => _typeFilter = key;
+    private void SelectPeriodFilter(string key) => _periodFilter = key;
+
+    private void ClearFilters()
+    {
+        _search = "";
+        _typeFilter = "";
+        _periodFilter = PeriodAll;
+        _styleFilter = _scopePatternId is int pid && pid > 0 ? pid : 0;
+        _sort = "approved-desc";
+    }
+
+    private static DateTime StartOfWeekMonday(DateTime day)
+    {
+        var diff = ((int)day.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+        return day.AddDays(-diff).Date;
+    }
+
+    private static string NotePreview(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes)) return "—";
+        var t = notes.Trim();
+        return t.Length <= 48 ? t : t[..45] + "…";
+    }
+}

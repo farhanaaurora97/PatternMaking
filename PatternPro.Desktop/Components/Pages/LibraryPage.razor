@@ -10,7 +10,7 @@
 @inject IJSRuntime JS
 @inject DesktopToastService Toast
 
-<div class="lib-page">
+<div class="lib-page patternpro-dashboard">
     <header class="lib-header">
         <div class="lib-header__main">
             <h1 class="page-title">Pattern Library</h1>
@@ -19,12 +19,17 @@
         <div class="lib-header__actions">
             @if (_loading)
             {
-                <span class="lib-stats lib-stats--pending">Updating…</span>
+                <span class="lib-stats lib-stats--pending" aria-busy="true">
+                    <span class="lib-stats__spinner" aria-hidden="true"></span>
+                    Loading…
+                </span>
             }
             else
             {
                 <span class="lib-stats">
-                    <strong>@_saved.Count</strong> saved · <strong>@_unsaved.Count</strong> not in canvas
+                    <strong>@_saved.Count</strong> saved
+                    <span class="lib-stats__sep">·</span>
+                    <strong>@_unsaved.Count</strong> not in canvas
                 </span>
             }
             <NavLink class="btn btn-gold btn-sm" href="@CanvasModuleHref">+ New canvas</NavLink>
@@ -34,9 +39,21 @@
 
     @if (_loading)
     {
-        <div class="lib-panel lib-panel--center lib-panel--loading" role="status" aria-live="polite">
-            <div class="lib-empty-title">Loading library…</div>
-            <div class="lib-empty-sub">Reading saved canvas patterns from the database.</div>
+        <div class="lib-loading" role="status" aria-live="polite" aria-busy="true">
+            <div class="lib-loading__lead">
+                <span class="lib-spinner" aria-hidden="true"></span>
+                <span class="lib-loading__text">Loading library…</span>
+            </div>
+            <div class="lib-skeleton-grid" aria-hidden="true">
+                @for (var i = 0; i < 6; i++)
+                {
+                    <div class="lib-skeleton-card">
+                        <div class="lib-skeleton-line lib-skeleton-line--sm"></div>
+                        <div class="lib-skeleton-line lib-skeleton-line--lg"></div>
+                        <div class="lib-skeleton-line lib-skeleton-line--md"></div>
+                    </div>
+                }
+            </div>
         </div>
     }
     else if (_saved.Count > 0)
@@ -44,8 +61,9 @@
         <div class="lib-section-title">
             <span class="lib-section-dot lib-dot-saved"></span>
             Saved canvas patterns
+            <span class="lib-section-count">@_saved.Count</span>
         </div>
-        <div class="lib-grid">
+        <div class="lib-grid lib-grid--dense">
             @foreach (var e in _saved)
             {
                 <div class="lib-card lib-card--saved">
@@ -73,40 +91,52 @@
     }
     else
     {
-        <div class="lib-panel lib-panel--center">
+        <div class="lib-empty-saved lib-panel--center">
+            <div class="lib-empty-icon" aria-hidden="true">📂</div>
             <div class="lib-empty-title">No canvas data saved yet</div>
-            <div class="lib-empty-sub">Open a pattern in Canvas and click <strong>Save all</strong> — it will appear here.</div>
+            <div class="lib-empty-sub">Open a pattern in Canvas and click <strong>Save all</strong> — it will appear in the saved section.</div>
             <NavLink class="btn btn-gold btn-sm lib-panel-cta" href="@CanvasModuleHref">Open canvas</NavLink>
         </div>
     }
 
     @if (!_loading && _unsaved.Count > 0)
     {
-        <div class="lib-section-title" style="margin-top:28px">
+        <div class="lib-section-title lib-section-title--spaced">
             <span class="lib-section-dot lib-dot-unsaved"></span>
             Not yet in canvas
+            <span class="lib-section-count">@_unsaved.Count</span>
         </div>
-        <div class="lib-grid lib-grid--muted">
-            @foreach (var e in _unsaved)
-            {
-                <div class="lib-card lib-card--unsaved">
-                    <div class="lib-card-top">
-                        <div class="lib-card-code">@e.Code</div>
-                    </div>
-                    <div class="lib-card-name">@e.Name</div>
-                    <div class="lib-card-meta">
-                        <span class="lib-meta-tag">@e.Style</span>
-                        <span class="lib-meta-tag">@e.BaseSize</span>
-                    </div>
-                    <div class="lib-card-footer">
-                        <span class="lib-date">@e.Date</span>
-                        <div class="lib-card-actions">
-                            <NavLink class="btn btn-outline btn-sm" href="@CanvasHref(e)">Start in canvas</NavLink>
-                            <button type="button" class="pp-btn-delete" @onclick="() => DeletePatternAsync(e)">Delete</button>
-                        </div>
-                    </div>
-                </div>
-            }
+        <div class="tbl-wrap lib-table-wrap">
+            <table class="lib-table">
+                <thead>
+                    <tr>
+                        <th class="lib-th-code">Code</th>
+                        <th>Name</th>
+                        <th class="lib-th-fit">Fit</th>
+                        <th class="lib-th-base">Base</th>
+                        <th class="lib-th-cat">Category</th>
+                        <th class="lib-th-date">Updated</th>
+                        <th class="lib-th-actions" aria-label="Actions"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in _unsaved)
+                    {
+                        <tr>
+                            <td class="td-mono td-bold">@e.Code</td>
+                            <td class="td-bold lib-td-name">@e.Name</td>
+                            <td class="td-mono">@e.Style</td>
+                            <td class="td-mono">@e.BaseSize</td>
+                            <td class="lib-td-cat">@e.Category</td>
+                            <td class="td-mono lib-td-date">@e.Date</td>
+                            <td class="lib-td-actions">
+                                <NavLink class="btn-open" href="@CanvasHref(e)">Canvas</NavLink>
+                                <button type="button" class="btn-del" @onclick="() => DeletePatternAsync(e)">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
     }
 </div>

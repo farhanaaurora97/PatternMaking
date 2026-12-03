@@ -48,6 +48,7 @@ public class BlockGeneratorController(IBlockGeneratorService blockGenService) : 
             StyleLabel  = def.Label,
             FitProfile  = def.FitProfile,
             EaseValues  = blockGenService.GetEffectiveEase(styleKey),
+            DefaultEase = def.DefaultEase,
             Formulas    = def.Formulas.Select(f => new DraftingFormulaViewModel
             {
                 Key      = f.Key,

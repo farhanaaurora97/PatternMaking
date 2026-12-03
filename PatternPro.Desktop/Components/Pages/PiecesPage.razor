@@ -185,14 +185,22 @@
             </div>
             <div class="pcs-cut-scroll">
                 <table class="pcs-cut-table">
+                    <colgroup>
+                        <col class="pcs-cut-col pcs-cut-col-num" />
+                        <col class="pcs-cut-col pcs-cut-col-name" />
+                        <col class="pcs-cut-col pcs-cut-col-group" />
+                        <col class="pcs-cut-col pcs-cut-col-cut" />
+                        <col class="pcs-cut-col pcs-cut-col-bar" />
+                        <col class="pcs-cut-col pcs-cut-col-action" />
+                    </colgroup>
                     <thead>
                         <tr>
-                            <th>#</th>
-                            <th>Piece</th>
-                            <th>Group</th>
-                            <th>Cut qty</th>
-                            <th>Relative</th>
-                            <th></th>
+                            <th class="pcs-cut-th pcs-cut-th-num">#</th>
+                            <th class="pcs-cut-th pcs-cut-th-name">Piece</th>
+                            <th class="pcs-cut-th pcs-cut-th-group">Group</th>
+                            <th class="pcs-cut-th pcs-cut-th-cut">Cut qty</th>
+                            <th class="pcs-cut-th pcs-cut-th-bar">Relative</th>
+                            <th class="pcs-cut-th pcs-cut-th-action">Canvas</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -201,7 +209,7 @@
                             var col = card.Color;
                             var cutNum = CutNumber(card.CutInstruction);
                             var cutInt = int.TryParse(cutNum, out var n) ? n : 2;
-                            <tr class="pcs-cut-row">
+                            <tr>
                                 <td class="pcs-cut-num-label"><span class="pcs-cut-dot" style="background:@col"></span>#@(card.Index + 1)</td>
                                 <td class="pcs-cut-name">@card.Name</td>
                                 <td class="pcs-cut-group">@PieceGroupHelper.GroupFor(card.Name)</td>
@@ -212,7 +220,10 @@
                                     </div>
                                 </td>
                                 <td class="pcs-cut-open-cell">
-                                    <NavLink class="pcs-cut-open" href="@CanvasPieceHref(card.Index)">Canvas</NavLink>
+                                    <NavLink class="pcs-cut-open" href="@CanvasPieceHref(card.Index)" title="@($"Open {card.Name} in canvas")">
+                                        <span class="pcs-cut-open__icon" aria-hidden="true">↗</span>
+                                        <span>Canvas</span>
+                                    </NavLink>
                                 </td>
                             </tr>
                         }

@@ -214,6 +214,7 @@ public sealed class DesktopCanvasHost
     {
         _activeSlots++;
         _mode = mode;
+        _lastSlotW = _lastSlotH = 0;
         UpdateVisibility();
         Invalidate();
     }

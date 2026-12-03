@@ -1,39 +1,50 @@
 @model NestViewModel
 @{ ViewData["Title"] = "Graded Nest"; }
 
-<div class="page-hdr">
+<div class="page-hdr nest-page pp-theme patternpro-dashboard">
   <div>
     <div class="page-title">Graded Nest</div>
-    <div class="page-sub">All sizes overlaid — XS through XXL on single canvas</div>
+    <div class="page-sub">All sizes overlaid — XS through XXL on one canvas</div>
   </div>
   <div class="row">
-    <button class="btn btn-outline btn-sm" id="btn-toggle-sizes">Toggle Sizes</button>
-    <a class="btn btn-gold btn-sm" asp-controller="Export" asp-action="Index">↓ Export Nest DXF</a>
+    <button class="btn btn-outline btn-sm" id="btn-toggle-sizes">Toggle sizes</button>
+    <a class="btn btn-gold btn-sm" asp-controller="Export" asp-action="Index">↓ Export nest DXF</a>
   </div>
 </div>
 
-<div class="nest-legend">
-  @foreach (var sz in Model.Sizes)
-  {
-    <div class="nl-item">
-      <div class="nl-dot" style="background:@sz.Color@(sz.IsBase ? ";height:5px" : "")"></div>
-      @sz.Label
-    </div>
-  }
+<div class="nest-legend-bar pp-theme patternpro-dashboard">
+  <span class="nest-legend-label">Size overlay</span>
+  <div class="nest-legend" id="nest-legend" role="toolbar" aria-label="Graded size colors">
+    @foreach (var sz in Model.Sizes)
+    {
+      <div class="nest-legend__btn nl-item">
+        <div class="nl-dot @(sz.IsBase ? "nl-dot--base" : null)" style="background:@sz.Color"></div>
+        <span class="nl-label">@sz.Label</span>
+      </div>
+    }
+  </div>
+  <span class="nest-legend-hint">Use toggle to show / hide all</span>
 </div>
 
-<div class="nest-canvas">
+<div class="nest-canvas nest-canvas-shell pp-theme patternpro-dashboard">
   <div class="nest-toolbar">
+    <span class="nest-toolbar__label">Pieces</span>
     <button class="ctb-btn active" data-piece="0">Front Leg</button>
     <button class="ctb-btn" data-piece="1">Back Leg</button>
     <button class="ctb-btn" data-piece="2">Waistband</button>
     <button class="ctb-btn" data-piece="all">All Pieces</button>
-    <div class="ctb-sep"></div>
-    <button class="ctb-btn" id="btn-nest-zoom-out">−</button>
-    <span class="ctb-label" id="nest-zoom-lbl" style="min-width:38px;text-align:center">100%</span>
-    <button class="ctb-btn" id="btn-nest-zoom-in">+</button>
+    <div class="ctb-sep" aria-hidden="true"></div>
+    <span class="nest-toolbar__label nest-toolbar__label--zoom">Zoom</span>
+    <div class="nest-zoom-group">
+      <button class="ctb-btn" type="button" id="btn-nest-zoom-out" title="Zoom out">−</button>
+      <span class="ctb-label nest-zoom-label" id="nest-zoom-lbl">100%</span>
+      <button class="ctb-btn" type="button" id="btn-nest-zoom-in" title="Zoom in">+</button>
+    </div>
   </div>
-  <canvas id="nest-cv" style="display:block;width:100%"></canvas>
+  <div class="nest-canvas-frame nest-skia-host">
+    <div class="nest-grid-bg" aria-hidden="true"></div>
+    <canvas id="nest-cv" class="nest-canvas-slot"></canvas>
+  </div>
 </div>
 
 @section Scripts {

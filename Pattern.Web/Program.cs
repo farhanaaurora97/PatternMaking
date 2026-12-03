@@ -35,6 +35,7 @@ builder.Services.AddSingleton<IPatternDraftingService, PatternDraftingService>()
 builder.Services.AddSingleton<ISeamValidationService, SeamValidationService>();
 builder.Services.AddSingleton<IProductionCertificationService, ProductionCertificationService>();
 builder.Services.AddSingleton<IUserService, UserService>();
+builder.Services.AddSingleton<ISampleService, SampleService>();
 
 var app = builder.Build();
 

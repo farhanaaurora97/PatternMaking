@@ -1,39 +1,69 @@
 @model BlockGeneratorViewModel
-@{ ViewData["Title"] = "Block Generator"; }
+@{
+  ViewData["Title"] = "Block Generator";
+  var easeCustomCount = Model.EaseValues.Count(kv =>
+    Model.DefaultEase.TryGetValue(kv.Key, out var d) ? d != kv.Value : false);
+}
 
-<div class="page-hdr">
+<div class="page-hdr block-gen-page pp-theme patternpro-dashboard">
   <div>
     <div class="page-title">Block Generator</div>
     <div class="page-sub">Ease allowances &amp; drafting formulas — @Model.StyleLabel</div>
   </div>
   <div class="row">
     <button class="btn btn-outline btn-sm" id="btn-reset-ease"
-            data-style="@Model.StyleKey">↺ Reset to Default</button>
-    <button class="btn btn-primary btn-sm" id="btn-generate-block"
-            data-style="@Model.StyleKey">⊞ Generate Block</button>
+            data-style="@Model.StyleKey">↺ Reset defaults</button>
+    <button class="btn btn-gold btn-sm" id="btn-generate-block"
+            data-style="@Model.StyleKey">⊞ Generate block</button>
   </div>
 </div>
 
-<div class="grid-2">
+<div id="bg-generate-result" class="bg-result" style="display:none" role="status" aria-live="polite"></div>
+
+<div class="grid-2 block-gen-page pp-theme patternpro-dashboard">
   <div>
-    <div class="card" style="margin-bottom:16px">
+    <div class="card bg-ease-panel" style="margin-bottom:16px">
       <div class="card-title">
-        Ease Allowances
-        <span style="margin-left:auto;font-size:10px;color:var(--ink4);font-weight:400;letter-spacing:0;text-transform:none">Click value to edit</span>
+        Ease allowances
+        <span id="bg-ease-summary" class="bg-ease-summary" style="margin-left:auto">
+          @Model.EaseValues.Count measurements@(easeCustomCount > 0 ? $" · {easeCustomCount} customized" : "")
+        </span>
       </div>
-      <div id="ease-list" data-style="@Model.StyleKey">
+      <div class="tbl-wrap bg-ease-wrap" id="ease-list" data-style="@Model.StyleKey"
+           data-default-ease='@System.Text.Json.JsonSerializer.Serialize(Model.DefaultEase)'>
+        <table class="bg-ease-table">
+          <thead>
+            <tr>
+              <th class="bg-ease-th-measure">Measurement</th>
+              <th class="bg-ease-th-default">Default</th>
+              <th class="bg-ease-th-edit">Your ease</th>
+            </tr>
+          </thead>
+          <tbody id="ease-tbody">
         @foreach (var (key, value) in Model.EaseValues)
         {
           var cls = value < 0 ? "ease-neg" : value > 0 ? "ease-pos" : "ease-zero";
           var display = (value > 0 ? "+" : "") + value + " cm";
-          <div class="ease-row">
-            <span class="ease-key">@key</span>
-            <span class="ease-val @cls"
-                  data-ease-key="@key"
-                  data-ease-style="@Model.StyleKey">@display</span>
-          </div>
+          var def = Model.DefaultEase.TryGetValue(key, out var d) ? d : 0m;
+          var defDisplay = (def > 0 ? "+" : "") + def + " cm";
+          var custom = def != value;
+          <tr class="@(custom ? "bg-ease-row--custom" : null)">
+            <td class="bg-ease-measure">
+              @key
+              @if (custom) { <span class="bg-ease-badge">Custom</span> }
+            </td>
+            <td class="bg-ease-default">@defDisplay</td>
+            <td class="bg-ease-edit">
+              <span class="ease-val @cls"
+                    data-ease-key="@key"
+                    data-ease-style="@Model.StyleKey">@display</span>
+            </td>
+          </tr>
         }
+          </tbody>
+        </table>
       </div>
+      <p class="bg-ease-foot">Negative ease = closer fit · positive = more room.</p>
     </div>
 
     <div class="card">
