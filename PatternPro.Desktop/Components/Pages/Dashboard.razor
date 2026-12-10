@@ -569,14 +569,18 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        if (TryOpenCreateFromQuery())
-            return;
+        _ = InvokeAsync(() =>
+        {
+            if (TryOpenCreateFromQuery())
+                return Task.CompletedTask;
 
-        var path = Navigation.ToBaseRelativePath(e.Location).Split('?', '#')[0].TrimEnd('/');
-        if (!string.IsNullOrEmpty(path))
-            return;
-        Reload();
-        _ = InvokeAsync(StateHasChanged);
+            var path = Navigation.ToBaseRelativePath(e.Location).Split('?', '#')[0].TrimEnd('/');
+            if (!string.IsNullOrEmpty(path))
+                return Task.CompletedTask;
+            Reload();
+            StateHasChanged();
+            return Task.CompletedTask;
+        });
     }
 
     private bool TryOpenCreateFromQuery()

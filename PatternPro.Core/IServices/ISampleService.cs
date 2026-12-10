@@ -4,7 +4,7 @@ namespace PatternPro.Core.IServices;
 
 public interface ISampleService
 {
-    /// <summary>Configured list window in months; 0 means all time.</summary>
+    /// <summary>Sample list window in months (fixed at 6).</summary>
     int SampleListWindowMonths { get; }
 
     /// <summary>Persists list window for all users (UI). Falls back to appsettings when unset.</summary>
@@ -15,7 +15,7 @@ public interface ISampleService
     SampleRequest? GetById(int id);
     IReadOnlyList<SampleRequestAuditEntry> GetAuditTrail(int sampleRequestId);
     IReadOnlyList<SampleAttachment> GetAttachments(int sampleRequestId);
-    SampleAttachment? AddAttachment(int sampleRequestId, string fileName, string contentType, Stream fileStream, string uploadedBy, string? caption = null);
+    Task<SampleAttachment?> AddAttachmentAsync(int sampleRequestId, string fileName, string contentType, Stream fileStream, string uploadedBy, string? caption = null, CancellationToken cancellationToken = default);
     bool DeleteAttachment(int attachmentId, string? actor = null);
     (byte[] Bytes, string ContentType, string FileName)? ReadAttachment(int attachmentId);
     SampleRequest Create(int patternId, string sampleType, string size, string? color, string requestedBy, DateTime? dueAt, string? assignedTo = null, string? requestNotes = null);

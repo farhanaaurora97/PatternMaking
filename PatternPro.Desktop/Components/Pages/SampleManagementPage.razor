@@ -24,21 +24,16 @@
                 </p>
             </div>
             <div class="dash-header__actions">
-                <label class="sample-list-window-control" title="How far back to load lists and counts (saved for all users)">
+                <span class="sample-list-window-control sample-list-window-hint"
+                      title="Lists, queues, and counts include samples from the last 6 months only">
                     <span class="sample-list-window-control__lbl">Show</span>
-                    <select class="status-select sample-list-window-control__select" value="@_listWindowMonths" @onchange="OnListWindowChanged" disabled="@_busy">
-                        <option value="3">Last 3 months</option>
-                        <option value="6">Last 6 months</option>
-                        <option value="12">Last 12 months</option>
-                        <option value="24">Last 24 months</option>
-                        <option value="0">All time</option>
-                    </select>
-                </label>
+                    <span class="sample-list-window-control__value">Last 6 months</span>
+                </span>
                 <details class="sample-mgmt-guide">
                     <summary class="btn-dash btn-dash--ghost">Pipeline guide</summary>
                     <div class="sample-mgmt-guide__body">
                         <p class="sample-mgmt-guide__line"><strong>Factory</strong> Pending → In development → Submitted</p>
-                        <p class="sample-mgmt-guide__line"><strong>Review</strong> Received → In review → Fit → Approve or reject</p>
+                        <p class="sample-mgmt-guide__line"><strong>Review</strong> Submitted → In review → Fit → Approve or reject</p>
                         <div class="sample-mgmt-guide__chips">
                             @foreach (var st in SampleWorkflow.LinearPipeline)
                             {
@@ -199,9 +194,9 @@
                 }
                 <label class="tbl-search">
                     <input type="search" placeholder="Search style, assignee, notes…"
-                           @bind="_search" @bind:event="oninput" aria-label="Search samples" />
+                           @bind="_search" @bind:event="oninput" @bind:after="ResetPage" aria-label="Search samples" />
                 </label>
-                <select class="status-select" @bind="_typeFilter" aria-label="Type">
+                <select class="status-select" @bind="_typeFilter" @bind:after="ResetPage" aria-label="Type">
                     <option value="">All types</option>
                     @foreach (var t in SampleType.All) { <option value="@t">@t</option> }
                 </select>
@@ -211,9 +206,9 @@
                     @foreach (var tab in _periodTabs)
                     {
                         <button type="button" class="cat-tab @(_donePeriodFilter == tab.Key ? "active" : null)"
-                                @onclick="() => _donePeriodFilter = tab.Key">@tab.Label</button>
+                                @onclick="() => SelectDonePeriod(tab.Key)">@tab.Label</button>
                     }
-                    <select class="status-select" @bind="_styleFilter" aria-label="Style">
+                    <select class="status-select" @bind="_styleFilter" @bind:after="ResetPage" aria-label="Style">
                         <option value="0">All styles</option>
                         @foreach (var p in _patterns.OrderBy(x => x.Code))
                         {
@@ -221,7 +216,7 @@
                         }
                     </select>
                 }
-                <select class="status-select" @bind="_sort" aria-label="Sort">
+                <select class="status-select" @bind="_sort" @bind:after="ResetPage" aria-label="Sort">
                     @if (IsDoneQueue)
                     {
                         <option value="decided-desc">Sort: decision (newest)</option>
@@ -238,7 +233,7 @@
                 @if (!IsDoneQueue)
                 {
                     <label class="sample-mgmt-flag">
-                        <input type="checkbox" @bind="_unassignedOnly" /> Unassigned
+                        <input type="checkbox" @bind="_unassignedOnly" @bind:after="ResetPage" /> Unassigned
                     </label>
                 }
             </div>
@@ -260,7 +255,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var row in FilteredRows)
+                @foreach (var row in PagedRows)
                 {
                     var pat = _patternMap.GetValueOrDefault(row.PatternId);
                     var overdue = SampleWorkflow.IsOverdue(row);
@@ -284,7 +279,8 @@
                                 {
                                     var step = SampleWorkflow.LinearPipeline[i];
                                     var active = stage >= 0 && i <= stage && row.Status != SampleStatus.FitFailed;
-                                    var failed = row.Status == SampleStatus.FitFailed && i == 5;
+                                    var failed = row.Status == SampleStatus.FitFailed
+                                                 && step == SampleStatus.UnderReview;
                                     <span class="sample-pipeline-step @(active ? "sample-pipeline-step--done" : null) @(failed ? "sample-pipeline-step--fail" : null)"
                                           title="@step"></span>
                                 }
@@ -372,6 +368,22 @@
                             <div class="sample-act-stack">
                                 <button type="button" class="btn btn-outline btn-sm" title="Print ticket for sewing table"
                                         @onclick="() => OpenTicket(row.Id)">Ticket</button>
+                                @if (AttachmentCount(row.Id) > 0)
+                                {
+                                    <button type="button" class="btn btn-outline btn-sm sample-files-btn"
+                                            title="Open photos and files"
+                                            @onclick="() => OpenAssign(row.Id)">
+                                        Files (@AttachmentCount(row.Id))
+                                    </button>
+                                    @if (_firstImageAttachmentId.TryGetValue(row.Id, out var photoId))
+                                    {
+                                        <NavLink class="btn btn-outline btn-sm sample-files-btn"
+                                                 href="@($"module/samples/attachment/{photoId}")"
+                                                 title="Open first uploaded image">
+                                            View photo
+                                        </NavLink>
+                                    }
+                                }
                                 @if (ShowAssignAndStart(row))
                                 {
                                     <button type="button" class="btn btn-outline btn-sm sample-act-hero"
@@ -409,11 +421,7 @@
                                     <div class="sample-act-stage sample-act-stage--buyer sample-act-stage--review">
                                         <span class="sample-act-stage__lbl">Review</span>
                                         <div class="sample-act-stage__btns">
-                                            @if (_canReview && CanBuyerReceived(row))
-                                            {
-                                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => SetStatus(row.Id, SampleStatus.Received)">Received</button>
-                                            }
-                                            @if (_canReview && CanBuyerReview(row))
+                                            @if (_canReview && CanBuyerReviewLegacy(row))
                                             {
                                                 <button type="button" class="btn btn-outline btn-sm" @onclick="() => SetStatus(row.Id, SampleStatus.UnderReview)">In review</button>
                                             }
@@ -552,11 +560,31 @@
                 }
             </tbody>
         </table>
-        @if (FilteredRows.Count == 0 && !_loading)
+        @if (FilteredCount == 0 && !_loading)
         {
             <p class="tip sample-mgmt-empty">@EmptyQueueMessage</p>
         }
         </div>
+        @if (FilteredCount > 0)
+        {
+            <div class="tbl-pagination" aria-label="Sample table pagination">
+                <label class="tbl-page-size">
+                    Rows per page
+                    <select @bind="_pageSize" @bind:after="ResetPage">
+                        @for (var n = 10; n <= 50; n += 10)
+                        {
+                            <option value="@n">@n</option>
+                        }
+                        <option value="-1">All</option>
+                    </select>
+                </label>
+                <div class="tbl-page-nav">
+                    <button type="button" class="tbl-page-btn" disabled="@(ShowAllRows || _page <= 1)" @onclick="PrevPage">← Prev</button>
+                    <span class="tbl-page-info">@PageInfoLabel</span>
+                    <button type="button" class="tbl-page-btn" disabled="@(ShowAllRows || _page >= TotalPages)" @onclick="NextPage">Next →</button>
+                </div>
+            </div>
+        }
     </div>
 </div>
 
@@ -626,10 +654,11 @@
     private string _newAssignedTo = "";
     private string _newNotes = "";
     private DateTime? _newDue;
-    private int _listWindowMonths = 6;
     private List<SampleRequestAuditEntry> _auditTrail = [];
     private bool _auditLoading;
     private List<SampleAttachment> _attachmentList = [];
+    private readonly Dictionary<int, int> _attachmentCounts = new();
+    private readonly Dictionary<int, int> _firstImageAttachmentId = new();
     private const long MaxUploadBytes = 8 * 1024 * 1024;
 
     private bool _canCreate;
@@ -739,10 +768,48 @@
         }
     }
 
+    private int _page = 1;
+    private int _pageSize = 10;
+
+    private int FilteredCount => FilteredRows.Count;
+
+    private bool ShowAllRows => _pageSize < 0;
+
+    private int TotalPages => ShowAllRows
+        ? 1
+        : Math.Max(1, (int)Math.Ceiling(FilteredCount / (double)_pageSize));
+
+    private IEnumerable<SampleRequest> PagedRows => ShowAllRows
+        ? FilteredRows
+        : FilteredRows.Skip((_page - 1) * _pageSize).Take(_pageSize);
+
+    private string PageInfoLabel => FilteredCount == 0
+        ? "No rows"
+        : ShowAllRows
+            ? $"All {FilteredCount} rows"
+            : $"Page {_page} of {TotalPages} · {FilteredCount} total";
+
+    private void ResetPage() => _page = 1;
+
+    private void PrevPage()
+    {
+        if (_page > 1) _page--;
+    }
+
+    private void NextPage()
+    {
+        if (_page < TotalPages) _page++;
+    }
+
+    private void SelectDonePeriod(string key)
+    {
+        _donePeriodFilter = key;
+        ResetPage();
+    }
+
     protected override void OnInitialized()
     {
         ResolveRole();
-        _listWindowMonths = SampleService.SampleListWindowMonths;
         _newDue = DateTime.Today.AddDays(7);
         Navigation.LocationChanged += OnLocationChanged;
         var pid = DesktopShellNavigation.PatternIdFromUri(Navigation);
@@ -752,9 +819,14 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        var pid = DesktopShellNavigation.PatternIdFromUri(Navigation);
-        _scopePatternId = pid is > 0 ? pid : null;
-        Reload(pid);
+        _ = InvokeAsync(() =>
+        {
+            var pid = DesktopShellNavigation.PatternIdFromUri(Navigation);
+            _scopePatternId = pid is > 0 ? pid : null;
+            Reload(pid);
+            StateHasChanged();
+            return Task.CompletedTask;
+        });
     }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
@@ -811,7 +883,7 @@
         SyncNewSizeFromPattern();
 
         _loading = false;
-        _listWindowMonths = SampleService.SampleListWindowMonths;
+        RebuildAttachmentIndex();
 
         if (!_sessionOverdueToastShown && OverdueCount > 0)
         {
@@ -825,30 +897,10 @@
         }
     }
 
-    private void OnListWindowChanged(ChangeEventArgs e)
-    {
-        if (_busy) return;
-        if (!int.TryParse(e.Value?.ToString(), out var months)) return;
-        var prior = SampleService.SampleListWindowMonths;
-        if (months == prior) return;
-
-        _listWindowMonths = months;
-        if (!SampleService.TrySetListWindowMonths(months, out var err))
-        {
-            Toast.Show("List window", err ?? "Could not save.", DesktopToastType.Error, "⚠");
-            _listWindowMonths = prior;
-            return;
-        }
-
-        var label = months == 0 ? "Showing all samples." : $"Showing last {months} months.";
-        Toast.Show("List window", label + " Saved for all users.", DesktopToastType.Success);
-        Reload(DesktopShellNavigation.PatternIdFromUri(Navigation));
-        Navigation.Refresh();
-    }
-
     private void SetDateAlertFilter(DateAlertFilterMode mode)
     {
         _dateAlertFilter = _dateAlertFilter == mode ? DateAlertFilterMode.None : mode;
+        ResetPage();
     }
 
     private void ToggleExpand(int id)
@@ -886,6 +938,36 @@
     private void LoadAttachments(int sampleId) =>
         _attachmentList = SampleService.GetAttachments(sampleId).ToList();
 
+    private int AttachmentCount(int sampleId) =>
+        _attachmentCounts.TryGetValue(sampleId, out var n) ? n : 0;
+
+    private void RebuildAttachmentIndex()
+    {
+        _attachmentCounts.Clear();
+        _firstImageAttachmentId.Clear();
+        foreach (var row in _rows)
+            UpdateAttachmentIndexFor(row.Id);
+    }
+
+    private void UpdateAttachmentIndexFor(int sampleId)
+    {
+        var list = SampleService.GetAttachments(sampleId);
+        if (list.Count == 0)
+        {
+            _attachmentCounts.Remove(sampleId);
+            _firstImageAttachmentId.Remove(sampleId);
+            return;
+        }
+
+        _attachmentCounts[sampleId] = list.Count;
+        var image = list.FirstOrDefault(a =>
+            a.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase));
+        if (image is not null)
+            _firstImageAttachmentId[sampleId] = image.Id;
+        else
+            _firstImageAttachmentId.Remove(sampleId);
+    }
+
     private async Task OnAttachmentSelected(InputFileChangeEventArgs e)
     {
         if (_expandedId is not int id) return;
@@ -899,14 +981,13 @@
         try
         {
             await using var stream = file.OpenReadStream(MaxUploadBytes);
-            if (SampleService.AddAttachment(id, file.Name, file.ContentType, stream, CurrentActor()) is null)
+            if (await SampleService.AddAttachmentAsync(id, file.Name, file.ContentType, stream, CurrentActor()) is null)
             {
                 Toast.Show("Attach", "Could not save.", DesktopToastType.Error, "⚠");
                 return;
             }
 
-            LoadAttachments(id);
-            LoadAudit(id);
+            await RefreshAttachmentPanelAsync(id);
             Toast.Show("Attach", "File added.", DesktopToastType.Success);
         }
         catch (Exception ex)
@@ -915,7 +996,7 @@
         }
     }
 
-    private void RemoveAttachment(int attachmentId)
+    private async Task RemoveAttachment(int attachmentId)
     {
         if (_expandedId is not int id) return;
         try
@@ -926,14 +1007,25 @@
                 return;
             }
 
-            LoadAttachments(id);
-            LoadAudit(id);
+            await RefreshAttachmentPanelAsync(id);
             Toast.Show("Attach", "Removed.", DesktopToastType.Success);
         }
         catch (Exception ex)
         {
             Toast.Show("Attach", ex.Message, DesktopToastType.Error, "⚠");
         }
+    }
+
+    private async Task RefreshAttachmentPanelAsync(int sampleId)
+    {
+        await InvokeAsync(() =>
+        {
+            LoadAttachments(sampleId);
+            LoadAudit(sampleId);
+            UpdateAttachmentIndexFor(sampleId);
+            StateHasChanged();
+            return Task.CompletedTask;
+        });
     }
 
     private void OpenAssignForStart(int id)
@@ -1074,6 +1166,7 @@
         }
         else if (_sort == "decided-desc")
             _sort = "due";
+        ResetPage();
     }
 
     private static DateTime StartOfWeekMonday(DateTime day)
@@ -1090,8 +1183,8 @@
     private static string StatusBadgeClass(string? status) => SampleStatus.Normalize(status) switch
     {
         SampleStatus.Pending => "sample-status-badge--pending",
-        SampleStatus.InDevelopment or SampleStatus.Submitted => "sample-status-badge--factory",
-        SampleStatus.Received or SampleStatus.UnderReview => "sample-status-badge--review",
+        SampleStatus.InDevelopment => "sample-status-badge--factory",
+        SampleStatus.Submitted or SampleStatus.Received or SampleStatus.UnderReview => "sample-status-badge--review",
         SampleStatus.FitPassed => "sample-status-badge--fit-pass",
         SampleStatus.FitFailed => "sample-status-badge--fit-fail",
         SampleStatus.Approved => "sample-status-badge--approved",
@@ -1112,8 +1205,7 @@
 
     private static bool CanFactoryStart(SampleRequest row) => row.Status is SampleStatus.Pending;
     private static bool CanFactorySubmit(SampleRequest row) => row.Status is SampleStatus.InDevelopment;
-    private static bool CanBuyerReceived(SampleRequest row) => row.Status is SampleStatus.Submitted;
-    private static bool CanBuyerReview(SampleRequest row) => row.Status is SampleStatus.Received;
+    private static bool CanBuyerReviewLegacy(SampleRequest row) => row.Status is SampleStatus.Received;
     private static bool CanRecordFit(SampleRequest row) =>
         row.Status is SampleStatus.Received or SampleStatus.UnderReview;
     private static bool CanFinalizeApprove(SampleRequest row) => row.Status is SampleStatus.FitPassed;
@@ -1129,7 +1221,7 @@
             || row.Status == SampleStatus.FitFailed);
 
     private bool ShowBuyerStage(SampleRequest row) =>
-        (_canReview && (CanBuyerReceived(row) || CanBuyerReview(row) || CanRecordFit(row)))
+        (_canReview && (CanBuyerReviewLegacy(row) || CanRecordFit(row)))
         || (_canFinalize && (CanFinalizeApprove(row) || CanFinalizeReject(row)));
 
     private bool ShowMetaStage(SampleRequest row) =>
@@ -1153,7 +1245,7 @@
             return false;
         if (_canFactory && CanFactorySubmit(row))
             return false;
-        if (ShowBuyerStage(row))
+        if (ShowBuyerStage(row) && row.Status is not SampleStatus.Submitted)
             return false;
         return true;
     }

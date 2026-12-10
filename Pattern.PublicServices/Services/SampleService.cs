@@ -42,13 +42,7 @@ public sealed class SampleService(
         return true;
     }
 
-    private int ResolveWindowMonths()
-    {
-        var raw = appSettings.Get(SampleListOptions.WindowMonthsKey);
-        if (raw is not null && int.TryParse(raw, out var stored))
-            return Math.Max(0, stored);
-        return SampleListOptions.DefaultWindowMonths;
-    }
+    private int ResolveWindowMonths() => SampleListOptions.DefaultWindowMonths;
 
     public IReadOnlyList<SampleRequest> GetAll() => NormalizeAll(FilterListWindow(samples.GetAll()));
 
@@ -67,13 +61,14 @@ public sealed class SampleService(
     public IReadOnlyList<SampleAttachment> GetAttachments(int sampleRequestId) =>
         attachments.GetBySampleId(sampleRequestId);
 
-    public SampleAttachment? AddAttachment(
+    public async Task<SampleAttachment?> AddAttachmentAsync(
         int sampleRequestId,
         string fileName,
         string contentType,
         Stream fileStream,
         string uploadedBy,
-        string? caption = null)
+        string? caption = null,
+        CancellationToken cancellationToken = default)
     {
         if (samples.GetById(sampleRequestId) is null)
             return null;
@@ -83,7 +78,7 @@ public sealed class SampleService(
             throw new InvalidOperationException("Allowed: JPEG, PNG, GIF, WebP, or PDF.");
 
         using var buffer = new MemoryStream();
-        fileStream.CopyTo(buffer);
+        await fileStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
         if (buffer.Length > MaxAttachmentBytes)
             throw new InvalidOperationException("File must be 8 MB or smaller.");
         if (buffer.Length == 0)

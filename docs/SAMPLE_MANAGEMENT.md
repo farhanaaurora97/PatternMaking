@@ -24,13 +24,13 @@ Pattern tools (Canvas, grading, etc.) remain **Admin** and **Designer** only. Sa
 |--------|--------|
 | Pending | Internal sample request created |
 | In Development | In-house sample room |
-| Submitted | Sample room hands off to review team |
-| Received / Under Review | Design / merchandising |
+| Submitted | Sample room hands off to review team (shows in **Review queue**) |
+| Under Review | Design / merchandising — fit session (legacy **Received** rows can move straight to Under Review) |
 | Fit Passed / Fit Failed | Internal fit session |
 | Approved / Rejected | Sign-off |
 | Fit Failed → **Remake** | Returns to In Development with **Fit fail · remake** badge until handed to review again; Proto revision bumps |
 
-**Enforcement:** Valid next statuses only (no skipping). Approve requires Fit Passed; fit requires Received or Under Review.
+**Enforcement:** Valid next statuses only (no skipping). After **Submitted**, next step is **Under Review** (no separate “Received” click). Approve requires Fit Passed; fit requires Under Review (or legacy Received).
 
 ## Desktop features
 

@@ -71,16 +71,16 @@
                 }
                 <label class="tbl-search">
                     <input type="search" placeholder="Search style, reviewer, notes…"
-                           @bind="_search" @bind:event="oninput" aria-label="Search approved samples" />
+                           @bind="_search" @bind:event="oninput" @bind:after="ResetPage" aria-label="Search approved samples" />
                 </label>
-                <select class="status-select" @bind="_styleFilter" aria-label="Style">
+                <select class="status-select" @bind="_styleFilter" @bind:after="ResetPage" aria-label="Style">
                     <option value="0">All styles</option>
                     @foreach (var p in _patterns.OrderBy(x => x.Code))
                     {
                         <option value="@p.Id">@p.Code — @p.Name</option>
                     }
                 </select>
-                <select class="status-select" @bind="_sort" aria-label="Sort">
+                <select class="status-select" @bind="_sort" @bind:after="ResetPage" aria-label="Sort">
                     <option value="approved-desc">Sort: approved (newest)</option>
                     <option value="style">Sort: style</option>
                     <option value="type">Sort: type</option>
@@ -119,7 +119,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var row in FilteredRows)
+                        @foreach (var row in PagedRows)
                         {
                             var pat = _patternMap.GetValueOrDefault(row.PatternId);
                             var approvedAt = row.FitReviewedAt ?? row.RequestedAt;
@@ -158,6 +158,26 @@
                 </table>
             }
         </div>
+        @if (FilteredCount > 0)
+        {
+            <div class="tbl-pagination" aria-label="Approved samples pagination">
+                <label class="tbl-page-size">
+                    Rows per page
+                    <select @bind="_pageSize" @bind:after="ResetPage">
+                        @for (var n = 10; n <= 50; n += 10)
+                        {
+                            <option value="@n">@n</option>
+                        }
+                        <option value="-1">All</option>
+                    </select>
+                </label>
+                <div class="tbl-page-nav">
+                    <button type="button" class="tbl-page-btn" disabled="@(ShowAllRows || _page <= 1)" @onclick="PrevPage">← Prev</button>
+                    <span class="tbl-page-info">@PageInfoLabel</span>
+                    <button type="button" class="tbl-page-btn" disabled="@(ShowAllRows || _page >= TotalPages)" @onclick="NextPage">Next →</button>
+                </div>
+            </div>
+        }
     </div>
 </div>
 
@@ -254,13 +274,54 @@
         }
     }
 
+    private int _page = 1;
+    private int _pageSize = 10;
+
+    private int FilteredCount => FilteredRows.Count;
+
+    private bool ShowAllRows => _pageSize < 0;
+
+    private int TotalPages => ShowAllRows
+        ? 1
+        : Math.Max(1, (int)Math.Ceiling(FilteredCount / (double)_pageSize));
+
+    private IEnumerable<SampleRequest> PagedRows => ShowAllRows
+        ? FilteredRows
+        : FilteredRows.Skip((_page - 1) * _pageSize).Take(_pageSize);
+
+    private string PageInfoLabel => FilteredCount == 0
+        ? "No rows"
+        : ShowAllRows
+            ? $"All {FilteredCount} rows"
+            : $"Page {_page} of {TotalPages} · {FilteredCount} total";
+
+    private void ResetPage() => _page = 1;
+
+    private void PrevPage()
+    {
+        if (_page > 1) _page--;
+    }
+
+    private void NextPage()
+    {
+        if (_page < TotalPages) _page++;
+    }
+
     protected override void OnInitialized()
     {
         Navigation.LocationChanged += OnLocationChanged;
         Reload();
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => Reload();
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(() =>
+        {
+            Reload();
+            StateHasChanged();
+            return Task.CompletedTask;
+        });
+    }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 
@@ -278,8 +339,17 @@
         _loading = false;
     }
 
-    private void SelectTypeFilter(string key) => _typeFilter = key;
-    private void SelectPeriodFilter(string key) => _periodFilter = key;
+    private void SelectTypeFilter(string key)
+    {
+        _typeFilter = key;
+        ResetPage();
+    }
+
+    private void SelectPeriodFilter(string key)
+    {
+        _periodFilter = key;
+        ResetPage();
+    }
 
     private void ClearFilters()
     {
@@ -288,6 +358,7 @@
         _periodFilter = PeriodAll;
         _styleFilter = _scopePatternId is int pid && pid > 0 ? pid : 0;
         _sort = "approved-desc";
+        ResetPage();
     }
 
     private static DateTime StartOfWeekMonday(DateTime day)

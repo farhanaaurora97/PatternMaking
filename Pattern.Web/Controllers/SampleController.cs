@@ -272,7 +272,7 @@ public class SampleController(
     [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Designer},{AppRoles.SampleRoom},{AppRoles.Reviewer}")]
     [RequestSizeLimit(8 * 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = 8 * 1024 * 1024)]
-    public IActionResult UploadAttachment(int id, IFormFile? file, int? patternId)
+    public async Task<IActionResult> UploadAttachment(int id, IFormFile? file, int? patternId)
     {
         if (file is null || file.Length == 0)
         {
@@ -283,8 +283,8 @@ public class SampleController(
         var user = User.Identity?.Name ?? "user";
         try
         {
-            using var stream = file.OpenReadStream();
-            if (sampleService.AddAttachment(id, file.FileName, file.ContentType, stream, user) is null)
+            await using var stream = file.OpenReadStream();
+            if (await sampleService.AddAttachmentAsync(id, file.FileName, file.ContentType, stream, user) is null)
                 TempData["ToastError"] = "Could not save file.";
             else
                 TempData["Toast"] = "File uploaded.";

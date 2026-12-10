@@ -8,19 +8,18 @@ public static class SampleWorkflow
         SampleStatus.Pending,
         SampleStatus.InDevelopment,
         SampleStatus.Submitted,
-        SampleStatus.Received,
         SampleStatus.UnderReview,
         SampleStatus.FitPassed,
         SampleStatus.Approved,
     ];
 
     public static readonly string[] FactoryStatuses =
-        [SampleStatus.InDevelopment, SampleStatus.Submitted];
+        [SampleStatus.InDevelopment];
 
     public static readonly string[] BuyerStatuses =
     [
         SampleStatus.Pending,
-        SampleStatus.Received,
+        SampleStatus.Submitted,
         SampleStatus.UnderReview,
         SampleStatus.FitPassed,
         SampleStatus.FitFailed,
@@ -32,7 +31,7 @@ public static class SampleWorkflow
     {
         [SampleStatus.Pending] = [SampleStatus.InDevelopment],
         [SampleStatus.InDevelopment] = [SampleStatus.Submitted, SampleStatus.Pending],
-        [SampleStatus.Submitted] = [SampleStatus.Received],
+        [SampleStatus.Submitted] = [SampleStatus.UnderReview],
         [SampleStatus.Received] = [SampleStatus.UnderReview],
         [SampleStatus.UnderReview] = [SampleStatus.FitPassed, SampleStatus.FitFailed],
         [SampleStatus.FitPassed] = [SampleStatus.Approved, SampleStatus.Rejected],
@@ -50,21 +49,24 @@ public static class SampleWorkflow
     public static bool IsFactoryQueue(string? status)
     {
         var s = SampleStatus.Normalize(status);
-        return s is SampleStatus.Pending or SampleStatus.InDevelopment or SampleStatus.Submitted;
+        return s is SampleStatus.Pending or SampleStatus.InDevelopment;
     }
 
     public static bool IsBuyerQueue(string? status)
     {
         var s = SampleStatus.Normalize(status);
-        return s is SampleStatus.Received or SampleStatus.UnderReview
+        return s is SampleStatus.Submitted or SampleStatus.Received or SampleStatus.UnderReview
             or SampleStatus.FitPassed or SampleStatus.FitFailed;
     }
 
     public static int StageIndex(string? status)
     {
         var s = SampleStatus.Normalize(status);
-        if (s == SampleStatus.FitFailed) return 5;
+        if (s == SampleStatus.FitFailed)
+            return Array.IndexOf(LinearPipeline, SampleStatus.UnderReview);
         if (s == SampleStatus.Rejected) return -1;
+        if (s == SampleStatus.Received)
+            return Array.IndexOf(LinearPipeline, SampleStatus.Submitted);
         var idx = Array.IndexOf(LinearPipeline, s);
         return idx < 0 ? 0 : idx;
     }
@@ -76,7 +78,7 @@ public static class SampleWorkflow
         {
             SampleStatus.Pending => SampleStatus.InDevelopment,
             SampleStatus.InDevelopment => SampleStatus.Submitted,
-            SampleStatus.Submitted => SampleStatus.Received,
+            SampleStatus.Submitted => SampleStatus.UnderReview,
             SampleStatus.Received => SampleStatus.UnderReview,
             SampleStatus.UnderReview => null,
             SampleStatus.FitPassed => SampleStatus.Approved,
@@ -94,7 +96,7 @@ public static class SampleWorkflow
         {
             SampleStatus.Pending => "Assign & start make",
             SampleStatus.InDevelopment => "Hand to review",
-            SampleStatus.Submitted => "Mark received",
+            SampleStatus.Submitted => "Start fit review",
             SampleStatus.Received => "Start fit review",
             SampleStatus.FitPassed => "Approve sample",
             SampleStatus.FitFailed => "Send for remake",

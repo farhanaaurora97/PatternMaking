@@ -336,6 +336,7 @@ Also in smoke/E2E: Dashboard page, charts API (**G1**, **G2**), create pattern (
 
 **Automated (full Style Sheet module):**
 
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/qa-style-sheet-test.ps1
 ```

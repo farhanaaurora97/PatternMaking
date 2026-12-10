@@ -1795,6 +1795,7 @@ body.pp-theme{
 .pp-theme .sample-list-window-control{display:inline-flex;align-items:center;gap:8px;margin:0}
 .pp-theme .sample-list-window-control__lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--pp-text3,#6b7280)}
 .pp-theme .sample-list-window-control__select{min-width:9.5rem}
+.pp-theme .sample-list-window-control__value{font-size:13px;font-weight:600;color:var(--pp-text,#1a1a1a)}
 .pp-theme .sample-row--remake-fit{box-shadow:inset 3px 0 0 #d97706}
 .pp-theme .sample-mgmt-page .sample-row--remake-fit{background:rgba(217,119,6,0.06)}
 .pp-theme .sample-status-stack{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -2128,6 +2129,7 @@ body.pp-theme{
 .pp-theme .sample-assign-chip:hover:not(.sample-assign-chip--readonly){border-color:#93c5fd;background:#eff6ff}
 .pp-theme .sample-row-actions{width:1%;min-width:200px;max-width:280px;vertical-align:top}
 .pp-theme .sample-act-stack{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.pp-theme .sample-files-btn{white-space:nowrap}
 .pp-theme .sample-act-hero{align-self:stretch;max-width:100%;font-weight:600;border-color:#1c1c2e}
 .pp-theme .sample-act-hero:hover{background:#1c1c2e;color:#fff}
 .pp-theme .sample-act-stage{display:flex;flex-direction:column;align-items:flex-end;gap:4px;width:100%}

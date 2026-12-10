@@ -22,29 +22,11 @@
                 <p class="dash-sub" style="margin:6px 0 0">Internal factory, design review, fit, and production sign-off</p>
             </div>
             <div class="dash-header__actions">
-                <form asp-action="SetListWindow" method="post" class="sample-list-window-control" title="How far back to load lists (saved for all users)">
-                    @Html.AntiForgeryToken()
-                    @if (filterPid is int fpid && fpid > 0)
-                    {
-                        <input type="hidden" name="patternId" value="@fpid" />
-                    }
+                <span class="sample-list-window-control sample-list-window-hint"
+                      title="Lists and counts include samples from the last 6 months only">
                     <span class="sample-list-window-control__lbl">Show</span>
-                    <select class="status-select sample-list-window-control__select" name="months" onchange="this.form.submit()">
-                        @{
-                            foreach (var opt in new (int Value, string Label)[] { (3, "Last 3 months"), (6, "Last 6 months"), (12, "Last 12 months"), (24, "Last 24 months"), (0, "All time") })
-                            {
-                                if (Model.ListWindowMonths == opt.Value)
-                                {
-                                    <option value="@opt.Value" selected>@opt.Label</option>
-                                }
-                                else
-                                {
-                                    <option value="@opt.Value">@opt.Label</option>
-                                }
-                            }
-                        }
-                    </select>
-                </form>
+                    <span class="sample-list-window-control__value">Last 6 months</span>
+                </span>
                 <a class="btn-dash btn-dash--ghost" asp-controller="StyleSheet" asp-action="Index">Style Sheet</a>
             </div>
         </div>
@@ -195,6 +177,16 @@
                                         <input type="hidden" name="patternId" value="@filterPid" />
                                         <input type="hidden" name="status" value="@SampleStatus.Submitted" />
                                         <button type="submit" class="btn btn-outline btn-sm">Submit</button>
+                                    </form>
+                                }
+                                @if (row.Status == SampleStatus.Submitted)
+                                {
+                                    <form asp-action="SetStatus" method="post" style="display:inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="patternId" value="@filterPid" />
+                                        <input type="hidden" name="status" value="@SampleStatus.UnderReview" />
+                                        <button type="submit" class="btn btn-outline btn-sm">In review</button>
                                     </form>
                                 }
                                 @if (row.Status is SampleStatus.Received or SampleStatus.UnderReview)
